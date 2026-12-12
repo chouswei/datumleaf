@@ -1,0 +1,8 @@
+# Never commit datasheets or the local datasheet folder
+*.pdf
+*.PDF
+ds/
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
