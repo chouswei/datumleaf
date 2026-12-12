@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datumleaf.dev/schema/part-file.schema.json",
+  "title": "Part file: data/parts/<manufacturer-slug>/<part-slug>.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "part", "records"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "manufacturer", "manufacturer_slug", "family", "category", "coverage", "grades", "orderables"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$" },
+        "manufacturer": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "manufacturer_slug": { "$ref": "common.schema.json#/$defs/slug" },
+        "family": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "variants": { "type": "array", "items": { "type": "string", "maxLength": 60 } },
+        "category": { "enum": ["vref", "adc", "power_monitor"] },
+        "coverage": { "enum": ["no_source", "partial", "complete"] },
+        "grades": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name"],
+            "properties": { "id": { "type": "string", "pattern": "^[a-z0-9-]+$" }, "name": { "type": "string", "maxLength": 60 } }
+          }
+        },
+        "orderables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mpn", "grade", "citation"],
+            "properties": {
+              "mpn": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "grade": { "type": ["string", "null"] },
+              "variant": { "type": "string", "maxLength": 60 },
+              "citation": { "$ref": "common.schema.json#/$defs/citation" }
+            }
+          }
+        }
+      }
+    },
+    "records": { "type": "array", "items": { "$ref": "spec-record.schema.json" } }
+  }
+}

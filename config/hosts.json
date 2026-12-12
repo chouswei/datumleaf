@@ -1,0 +1,5 @@
+{
+  "_comment": "distributor_blocklist entries are matched against whole dot-separated host labels. manufacturer_allowlist entries are domain suffixes; an unknown host is a warning, a blocked host is an error.",
+  "distributor_blocklist": ["digikey", "mouser", "octopart", "nexar", "lcsc", "jlcpcb", "easyeda", "snapeda", "snapmagic", "arrow", "avnet", "farnell", "newark", "element14", "rs-online", "tme", "ttiinc", "futureelectronics", "verical", "findchips", "alldatasheet", "datasheetcatalog", "componentsearchengine", "ultralibrarian"],
+  "manufacturer_allowlist": ["ti.com", "analog.com", "analogdevices.com", "maximintegrated.com", "linear.com", "microchip.com", "st.com", "nxp.com", "onsemi.com", "renesas.com", "infineon.com", "diodes.com", "rohm.com", "silabs.com", "monolithicpower.com", "richtek.com", "semtech.com", "nordicsemi.com", "espressif.com", "skyworksinc.com", "qorvo.com"]
+}

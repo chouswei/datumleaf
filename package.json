@@ -1,0 +1,29 @@
+{
+  "name": "datumleaf",
+  "version": "0.1.0",
+  "description": "Open, cited dictionary of electronic part specifications with evidence-level states, served over MCP.",
+  "license": "Apache-2.0",
+  "private": false,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "bin": { "datumleaf": "dist/server/index.js" },
+  "files": ["dist", "schema", "vocab", "config", "sysml"],
+  "repository": { "type": "git", "url": "git+https://github.com/chouswei/datumleaf.git" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "validate": "tsx src/cli/validate.ts",
+    "history:append": "tsx src/cli/append.ts",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

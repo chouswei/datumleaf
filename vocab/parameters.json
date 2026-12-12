@@ -1,0 +1,1588 @@
+{
+ "_comment": "Controlled parameter vocabulary. id is <domain>.<name>; the SysML enum literals in sysml/datumleaf.sysml are exactly these names per domain. dimension must equal the dimension of every allowed unit in vocab/units.json. scales_with marks ratiometric parameters. measures lists allowed values.measure (rms or pp are not part of the unit).",
+ "parameters": [
+  {
+   "id": "common.supply_voltage",
+   "domain": "common",
+   "name": "supply_voltage",
+   "dimension": "voltage",
+   "preferred_unit": "V",
+   "allowed_units": [
+    "V",
+    "mV"
+   ],
+   "aliases": [
+    "VDD",
+    "VS",
+    "VIN range"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Allowed range of the main supply voltage."
+  },
+  {
+   "id": "common.supply_voltage_digital",
+   "domain": "common",
+   "name": "supply_voltage_digital",
+   "dimension": "voltage",
+   "preferred_unit": "V",
+   "allowed_units": [
+    "V",
+    "mV"
+   ],
+   "aliases": [
+    "IOVDD",
+    "DVDD"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Allowed range of the digital or interface supply voltage."
+  },
+  {
+   "id": "common.operating_temperature",
+   "domain": "common",
+   "name": "operating_temperature",
+   "dimension": "temperature",
+   "preferred_unit": "Cel",
+   "allowed_units": [
+    "Cel",
+    "K"
+   ],
+   "aliases": [
+    "TA range",
+    "TOPR"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Specified operating ambient temperature range limits."
+  },
+  {
+   "id": "common.storage_temperature",
+   "domain": "common",
+   "name": "storage_temperature",
+   "dimension": "temperature",
+   "preferred_unit": "Cel",
+   "allowed_units": [
+    "Cel",
+    "K"
+   ],
+   "aliases": [
+    "TSTG"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Allowed storage temperature range limits."
+  },
+  {
+   "id": "common.iq",
+   "domain": "common",
+   "name": "iq",
+   "dimension": "current",
+   "preferred_unit": "A",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA",
+    "pA"
+   ],
+   "aliases": [
+    "IQ",
+    "IS",
+    "supply current",
+    "quiescent current"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Quiescent or no-load supply current in normal operation."
+  },
+  {
+   "id": "common.shutdown_current",
+   "domain": "common",
+   "name": "shutdown_current",
+   "dimension": "current",
+   "preferred_unit": "A",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA",
+    "pA"
+   ],
+   "aliases": [
+    "ISD",
+    "shutdown supply current"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Supply current while the device is in shutdown or standby."
+  },
+  {
+   "id": "common.power_dissipation",
+   "domain": "common",
+   "name": "power_dissipation",
+   "dimension": "power",
+   "preferred_unit": "W",
+   "allowed_units": [
+    "W",
+    "mW",
+    "uW"
+   ],
+   "aliases": [
+    "PD",
+    "power consumption"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Power drawn by the device in a stated mode."
+  },
+  {
+   "id": "common.startup_time",
+   "domain": "common",
+   "name": "startup_time",
+   "dimension": "time",
+   "preferred_unit": "s",
+   "allowed_units": [
+    "s",
+    "ms",
+    "us",
+    "ns"
+   ],
+   "aliases": [
+    "turn-on time",
+    "power-up time"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Time from supply on or enable until the device meets its output or conversion spec."
+  },
+  {
+   "id": "common.input_capacitance",
+   "domain": "common",
+   "name": "input_capacitance",
+   "dimension": "capacitance",
+   "preferred_unit": "F",
+   "allowed_units": [
+    "F",
+    "nF",
+    "pF"
+   ],
+   "aliases": [
+    "CIN"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Capacitance seen at an input pin."
+  },
+  {
+   "id": "vref.output_voltage",
+   "domain": "vref",
+   "name": "output_voltage",
+   "dimension": "voltage",
+   "preferred_unit": "V",
+   "allowed_units": [
+    "V",
+    "mV"
+   ],
+   "aliases": [
+    "VOUT",
+    "VREF"
+   ],
+   "statistics": [
+    "min",
+    "typ",
+    "max"
+   ],
+   "description": "Nominal output voltage of a reference variant."
+  },
+  {
+   "id": "vref.initial_accuracy",
+   "domain": "vref",
+   "name": "initial_accuracy",
+   "dimension": "dimensionless",
+   "preferred_unit": "%",
+   "allowed_units": [
+    "%",
+    "[ppm]",
+    "[ppb]"
+   ],
+   "aliases": [
+    "initial error",
+    "initial tolerance",
+    "output voltage accuracy"
+   ],
+   "statistics": [
+    "max"
+   ],
+   "description": "Initial output voltage error at 25 C, as a fraction of nominal.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "vref.tempco",
+   "domain": "vref",
+   "name": "tempco",
+   "dimension": "per_temperature",
+   "preferred_unit": "[ppm]/Cel",
+   "allowed_units": [
+    "[ppm]/Cel",
+    "[ppm]/K",
+    "%/Cel"
+   ],
+   "aliases": [
+    "temperature drift",
+    "dVOUT/dT",
+    "TCVOUT"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output voltage temperature coefficient over the stated temperature range.",
+   "symmetric_allowed": false
+  },
+  {
+   "id": "vref.noise_0p1_10hz_pp",
+   "domain": "vref",
+   "name": "noise_0p1_10hz_pp",
+   "dimension": "voltage",
+   "preferred_unit": "uV",
+   "allowed_units": [
+    "V",
+    "mV",
+    "uV",
+    "nV"
+   ],
+   "aliases": [
+    "low-frequency noise",
+    "eN 0.1-10 Hz"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output noise in the 0.1 to 10 Hz band, absolute.",
+   "measures": [
+    "pp",
+    "rms"
+   ]
+  },
+  {
+   "id": "vref.noise_0p1_10hz_pp_ratiometric",
+   "domain": "vref",
+   "name": "noise_0p1_10hz_pp_ratiometric",
+   "dimension": "dimensionless",
+   "preferred_unit": "uV/V",
+   "allowed_units": [
+    "uV/V",
+    "[ppm]",
+    "nV/V"
+   ],
+   "aliases": [
+    "low-frequency noise per volt"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output noise in the 0.1 to 10 Hz band per volt of output, as printed in ratiometric form.",
+   "measures": [
+    "pp",
+    "rms"
+   ],
+   "scales_with": "vout"
+  },
+  {
+   "id": "vref.noise_10hz_1khz_rms",
+   "domain": "vref",
+   "name": "noise_10hz_1khz_rms",
+   "dimension": "voltage",
+   "preferred_unit": "uV",
+   "allowed_units": [
+    "V",
+    "mV",
+    "uV",
+    "nV"
+   ],
+   "aliases": [
+    "wideband noise",
+    "broadband noise"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Broadband output noise from 10 Hz to 1 kHz, absolute.",
+   "measures": [
+    "rms",
+    "pp"
+   ]
+  },
+  {
+   "id": "vref.noise_10hz_1khz_rms_ratiometric",
+   "domain": "vref",
+   "name": "noise_10hz_1khz_rms_ratiometric",
+   "dimension": "dimensionless",
+   "preferred_unit": "uV/V",
+   "allowed_units": [
+    "uV/V",
+    "[ppm]",
+    "nV/V"
+   ],
+   "aliases": [],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Broadband output noise from 10 Hz to 1 kHz per volt of output.",
+   "measures": [
+    "rms",
+    "pp"
+   ],
+   "scales_with": "vout"
+  },
+  {
+   "id": "vref.longterm_drift",
+   "domain": "vref",
+   "name": "longterm_drift",
+   "dimension": "drift_rate",
+   "preferred_unit": "[ppm]/(1000.h)",
+   "allowed_units": [
+    "[ppm]/(1000.h)"
+   ],
+   "aliases": [
+    "long-term stability",
+    "long term drift"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output voltage drift per 1000 hours of operation.",
+   "symmetric_allowed": false
+  },
+  {
+   "id": "vref.thermal_hysteresis",
+   "domain": "vref",
+   "name": "thermal_hysteresis",
+   "dimension": "dimensionless",
+   "preferred_unit": "[ppm]",
+   "allowed_units": [
+    "[ppm]",
+    "%"
+   ],
+   "aliases": [
+    "hysteresis"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output shift after a temperature cycle, back at the starting temperature."
+  },
+  {
+   "id": "vref.line_regulation",
+   "domain": "vref",
+   "name": "line_regulation",
+   "dimension": "per_voltage",
+   "preferred_unit": "[ppm]/V",
+   "allowed_units": [
+    "[ppm]/V"
+   ],
+   "aliases": [
+    "line sensitivity",
+    "dVOUT/dVIN"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output change per volt of supply change."
+  },
+  {
+   "id": "vref.load_regulation_source",
+   "domain": "vref",
+   "name": "load_regulation_source",
+   "dimension": "per_current",
+   "preferred_unit": "[ppm]/mA",
+   "allowed_units": [
+    "[ppm]/mA"
+   ],
+   "aliases": [
+    "load regulation (sourcing)"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output change per milliampere of load current sourced."
+  },
+  {
+   "id": "vref.load_regulation_sink",
+   "domain": "vref",
+   "name": "load_regulation_sink",
+   "dimension": "per_current",
+   "preferred_unit": "[ppm]/mA",
+   "allowed_units": [
+    "[ppm]/mA"
+   ],
+   "aliases": [
+    "load regulation (sinking)"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output change per milliampere of load current sunk."
+  },
+  {
+   "id": "vref.dropout_voltage",
+   "domain": "vref",
+   "name": "dropout_voltage",
+   "dimension": "voltage",
+   "preferred_unit": "V",
+   "allowed_units": [
+    "V",
+    "mV"
+   ],
+   "aliases": [
+    "minimum headroom",
+    "VIN - VOUT"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Minimum input-to-output headroom for the output to stay in spec."
+  },
+  {
+   "id": "vref.output_current_source",
+   "domain": "vref",
+   "name": "output_current_source",
+   "dimension": "current",
+   "preferred_unit": "A",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA",
+    "pA"
+   ],
+   "aliases": [
+    "IOUT source"
+   ],
+   "statistics": [
+    "min",
+    "typ",
+    "max"
+   ],
+   "description": "Maximum load current the output can source."
+  },
+  {
+   "id": "vref.output_current_sink",
+   "domain": "vref",
+   "name": "output_current_sink",
+   "dimension": "current",
+   "preferred_unit": "A",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA",
+    "pA"
+   ],
+   "aliases": [
+    "IOUT sink"
+   ],
+   "statistics": [
+    "min",
+    "typ",
+    "max"
+   ],
+   "description": "Maximum load current the output can sink."
+  },
+  {
+   "id": "vref.short_circuit_current",
+   "domain": "vref",
+   "name": "short_circuit_current",
+   "dimension": "current",
+   "preferred_unit": "A",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA",
+    "pA"
+   ],
+   "aliases": [
+    "ISC"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output current into a short to ground."
+  },
+  {
+   "id": "vref.settling_time",
+   "domain": "vref",
+   "name": "settling_time",
+   "dimension": "time",
+   "preferred_unit": "s",
+   "allowed_units": [
+    "s",
+    "ms",
+    "us",
+    "ns"
+   ],
+   "aliases": [
+    "turn-on settling"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Time for the output to settle to a stated accuracy after turn-on or a load step."
+  },
+  {
+   "id": "vref.psrr",
+   "domain": "vref",
+   "name": "psrr",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "PSRR",
+    "ripple rejection"
+   ],
+   "statistics": [
+    "min",
+    "typ",
+    "max"
+   ],
+   "description": "Rejection of supply ripple at a stated frequency."
+  },
+  {
+   "id": "vref.output_impedance",
+   "domain": "vref",
+   "name": "output_impedance",
+   "dimension": "resistance",
+   "preferred_unit": "Ohm",
+   "allowed_units": [
+    "Ohm",
+    "mOhm",
+    "kOhm",
+    "MOhm",
+    "GOhm"
+   ],
+   "aliases": [
+    "ZOUT"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Small-signal output impedance at a stated frequency."
+  },
+  {
+   "id": "vref.max_load_capacitance",
+   "domain": "vref",
+   "name": "max_load_capacitance",
+   "dimension": "capacitance",
+   "preferred_unit": "F",
+   "allowed_units": [
+    "F",
+    "uF",
+    "nF"
+   ],
+   "aliases": [
+    "capacitive load"
+   ],
+   "statistics": [
+    "max"
+   ],
+   "description": "Largest output capacitance with a stable output."
+  },
+  {
+   "id": "vref.trim_range",
+   "domain": "vref",
+   "name": "trim_range",
+   "dimension": "dimensionless",
+   "preferred_unit": "%",
+   "allowed_units": [
+    "%",
+    "[ppm]",
+    "[ppb]"
+   ],
+   "aliases": [],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Adjustment range of the trim or TRIM pin, as a fraction of nominal."
+  },
+  {
+   "id": "adc.resolution",
+   "domain": "adc",
+   "name": "resolution",
+   "dimension": "bits",
+   "preferred_unit": "bit",
+   "allowed_units": [
+    "bit"
+   ],
+   "aliases": [
+    "bits"
+   ],
+   "statistics": [
+    "typ"
+   ],
+   "description": "Nominal word length of the converter output."
+  },
+  {
+   "id": "adc.output_data_rate",
+   "domain": "adc",
+   "name": "output_data_rate",
+   "dimension": "sample_rate",
+   "preferred_unit": "10*3{S}/s",
+   "allowed_units": [
+    "{S}/s",
+    "10*3{S}/s",
+    "10*6{S}/s"
+   ],
+   "aliases": [
+    "ODR",
+    "sample rate",
+    "throughput"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Range of output data rates in a stated mode or filter."
+  },
+  {
+   "id": "adc.input_noise_rms",
+   "domain": "adc",
+   "name": "input_noise_rms",
+   "dimension": "voltage",
+   "preferred_unit": "uV",
+   "allowed_units": [
+    "V",
+    "mV",
+    "uV",
+    "nV"
+   ],
+   "aliases": [
+    "noise",
+    "input-referred noise"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Input-referred noise at a stated data rate, filter and gain.",
+   "measures": [
+    "rms",
+    "pp"
+   ]
+  },
+  {
+   "id": "adc.noise_free_bits",
+   "domain": "adc",
+   "name": "noise_free_bits",
+   "dimension": "bits",
+   "preferred_unit": "bit",
+   "allowed_units": [
+    "bit"
+   ],
+   "aliases": [
+    "NFB",
+    "noise-free resolution"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Resolution with no code flicker at a stated data rate and gain."
+  },
+  {
+   "id": "adc.effective_resolution",
+   "domain": "adc",
+   "name": "effective_resolution",
+   "dimension": "bits",
+   "preferred_unit": "bit",
+   "allowed_units": [
+    "bit"
+   ],
+   "aliases": [
+    "ENOB",
+    "ER"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Resolution computed from RMS noise at a stated data rate and gain."
+  },
+  {
+   "id": "adc.inl",
+   "domain": "adc",
+   "name": "inl",
+   "dimension": "dimensionless",
+   "preferred_unit": "[ppm]",
+   "allowed_units": [
+    "[ppm]",
+    "%"
+   ],
+   "aliases": [
+    "integral nonlinearity"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Integral nonlinearity as a fraction of full scale.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "adc.dnl",
+   "domain": "adc",
+   "name": "dnl",
+   "dimension": "dimensionless",
+   "preferred_unit": "[ppm]",
+   "allowed_units": [
+    "[ppm]",
+    "%"
+   ],
+   "aliases": [
+    "differential nonlinearity"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Differential nonlinearity as a fraction of full scale.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "adc.offset_error",
+   "domain": "adc",
+   "name": "offset_error",
+   "dimension": "voltage",
+   "preferred_unit": "uV",
+   "allowed_units": [
+    "V",
+    "mV",
+    "uV",
+    "nV"
+   ],
+   "aliases": [
+    "offset"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Input-referred offset error after the stated calibration state.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "adc.offset_drift",
+   "domain": "adc",
+   "name": "offset_drift",
+   "dimension": "voltage_per_temperature",
+   "preferred_unit": "nV/Cel",
+   "allowed_units": [
+    "uV/Cel",
+    "nV/Cel",
+    "mV/Cel"
+   ],
+   "aliases": [
+    "offset temperature drift"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Offset change per degree of temperature.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "adc.gain_error",
+   "domain": "adc",
+   "name": "gain_error",
+   "dimension": "dimensionless",
+   "preferred_unit": "[ppm]",
+   "allowed_units": [
+    "%",
+    "[ppm]",
+    "[ppb]"
+   ],
+   "aliases": [
+    "full-scale error"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Gain error as a fraction of the ideal gain.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "adc.gain_drift",
+   "domain": "adc",
+   "name": "gain_drift",
+   "dimension": "per_temperature",
+   "preferred_unit": "[ppm]/Cel",
+   "allowed_units": [
+    "[ppm]/Cel",
+    "[ppm]/K",
+    "%/Cel"
+   ],
+   "aliases": [
+    "gain temperature drift"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Gain error change per degree of temperature."
+  },
+  {
+   "id": "adc.snr",
+   "domain": "adc",
+   "name": "snr",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "SNR"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Signal-to-noise ratio at a stated input and data rate."
+  },
+  {
+   "id": "adc.thd",
+   "domain": "adc",
+   "name": "thd",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "THD"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Total harmonic distortion at a stated input."
+  },
+  {
+   "id": "adc.sfdr",
+   "domain": "adc",
+   "name": "sfdr",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "SFDR"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Spurious-free dynamic range at a stated input."
+  },
+  {
+   "id": "adc.sinad",
+   "domain": "adc",
+   "name": "sinad",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "SINAD"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Signal to noise and distortion ratio."
+  },
+  {
+   "id": "adc.dynamic_range",
+   "domain": "adc",
+   "name": "dynamic_range",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "DR"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Ratio of full-scale signal to the noise floor at a stated data rate."
+  },
+  {
+   "id": "adc.cmrr",
+   "domain": "adc",
+   "name": "cmrr",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "CMRR"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Common-mode rejection at a stated frequency."
+  },
+  {
+   "id": "adc.psrr",
+   "domain": "adc",
+   "name": "psrr",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "PSRR"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Supply rejection at a stated frequency."
+  },
+  {
+   "id": "adc.nmrr",
+   "domain": "adc",
+   "name": "nmrr",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "NMRR"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Normal-mode rejection, often at line frequency."
+  },
+  {
+   "id": "adc.input_current",
+   "domain": "adc",
+   "name": "input_current",
+   "dimension": "current",
+   "preferred_unit": "A",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA",
+    "pA"
+   ],
+   "aliases": [
+    "input bias current"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Input bias or leakage current at a stated input state.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "adc.input_impedance",
+   "domain": "adc",
+   "name": "input_impedance",
+   "dimension": "resistance",
+   "preferred_unit": "Ohm",
+   "allowed_units": [
+    "Ohm",
+    "mOhm",
+    "kOhm",
+    "MOhm",
+    "GOhm"
+   ],
+   "aliases": [
+    "ZIN"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Input resistance in a stated mode."
+  },
+  {
+   "id": "adc.input_voltage_range",
+   "domain": "adc",
+   "name": "input_voltage_range",
+   "dimension": "voltage",
+   "preferred_unit": "V",
+   "allowed_units": [
+    "V",
+    "mV"
+   ],
+   "aliases": [
+    "VIN range",
+    "full-scale range"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Allowed absolute or differential input voltage range.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "adc.reference_voltage_range",
+   "domain": "adc",
+   "name": "reference_voltage_range",
+   "dimension": "voltage",
+   "preferred_unit": "V",
+   "allowed_units": [
+    "V",
+    "mV"
+   ],
+   "aliases": [
+    "VREF range"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Allowed range of the external reference voltage."
+  },
+  {
+   "id": "adc.conversion_latency",
+   "domain": "adc",
+   "name": "conversion_latency",
+   "dimension": "time",
+   "preferred_unit": "s",
+   "allowed_units": [
+    "s",
+    "ms",
+    "us",
+    "ns"
+   ],
+   "aliases": [
+    "latency",
+    "settling time"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Delay from conversion start to a valid output, in a stated filter."
+  },
+  {
+   "id": "adc.bandwidth",
+   "domain": "adc",
+   "name": "bandwidth",
+   "dimension": "frequency",
+   "preferred_unit": "Hz",
+   "allowed_units": [
+    "Hz",
+    "kHz",
+    "MHz"
+   ],
+   "aliases": [
+    "-3 dB bandwidth"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Small-signal -3 dB input bandwidth."
+  },
+  {
+   "id": "pm.bus_voltage_range",
+   "domain": "pm",
+   "name": "bus_voltage_range",
+   "dimension": "voltage",
+   "preferred_unit": "V",
+   "allowed_units": [
+    "V",
+    "mV"
+   ],
+   "aliases": [
+    "VBUS range"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Allowed range of the monitored bus voltage."
+  },
+  {
+   "id": "pm.common_mode_range",
+   "domain": "pm",
+   "name": "common_mode_range",
+   "dimension": "voltage",
+   "preferred_unit": "V",
+   "allowed_units": [
+    "V",
+    "mV"
+   ],
+   "aliases": [
+    "VCM"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Allowed common-mode voltage at the sense inputs."
+  },
+  {
+   "id": "pm.shunt_full_scale_range",
+   "domain": "pm",
+   "name": "shunt_full_scale_range",
+   "dimension": "voltage",
+   "preferred_unit": "mV",
+   "allowed_units": [
+    "V",
+    "mV",
+    "uV"
+   ],
+   "aliases": [
+    "ADCRANGE",
+    "shunt voltage range"
+   ],
+   "statistics": [
+    "min",
+    "max"
+   ],
+   "description": "Differential input range across the shunt, per selectable range.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.shunt_offset_voltage",
+   "domain": "pm",
+   "name": "shunt_offset_voltage",
+   "dimension": "voltage",
+   "preferred_unit": "uV",
+   "allowed_units": [
+    "V",
+    "mV",
+    "uV",
+    "nV"
+   ],
+   "aliases": [
+    "VOS",
+    "shunt offset"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Input-referred offset of the shunt measurement channel.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.shunt_offset_drift",
+   "domain": "pm",
+   "name": "shunt_offset_drift",
+   "dimension": "voltage_per_temperature",
+   "preferred_unit": "nV/Cel",
+   "allowed_units": [
+    "uV/Cel",
+    "nV/Cel"
+   ],
+   "aliases": [
+    "dVOS/dT"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Shunt channel offset change per degree of temperature.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.shunt_gain_error",
+   "domain": "pm",
+   "name": "shunt_gain_error",
+   "dimension": "dimensionless",
+   "preferred_unit": "%",
+   "allowed_units": [
+    "%",
+    "[ppm]",
+    "[ppb]"
+   ],
+   "aliases": [
+    "current gain error"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Gain error of the shunt measurement channel.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.shunt_gain_drift",
+   "domain": "pm",
+   "name": "shunt_gain_drift",
+   "dimension": "per_temperature",
+   "preferred_unit": "[ppm]/Cel",
+   "allowed_units": [
+    "[ppm]/Cel",
+    "[ppm]/K",
+    "%/Cel"
+   ],
+   "aliases": [
+    "current gain drift"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Shunt channel gain error change per degree of temperature."
+  },
+  {
+   "id": "pm.bus_gain_error",
+   "domain": "pm",
+   "name": "bus_gain_error",
+   "dimension": "dimensionless",
+   "preferred_unit": "%",
+   "allowed_units": [
+    "%",
+    "[ppm]",
+    "[ppb]"
+   ],
+   "aliases": [
+    "bus voltage gain error"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Gain error of the bus voltage measurement channel.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.bus_gain_drift",
+   "domain": "pm",
+   "name": "bus_gain_drift",
+   "dimension": "per_temperature",
+   "preferred_unit": "[ppm]/Cel",
+   "allowed_units": [
+    "[ppm]/Cel",
+    "[ppm]/K",
+    "%/Cel"
+   ],
+   "aliases": [
+    "bus voltage gain drift"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Bus channel gain error change per degree of temperature."
+  },
+  {
+   "id": "pm.bus_offset_voltage",
+   "domain": "pm",
+   "name": "bus_offset_voltage",
+   "dimension": "voltage",
+   "preferred_unit": "mV",
+   "allowed_units": [
+    "V",
+    "mV",
+    "uV",
+    "nV"
+   ],
+   "aliases": [
+    "bus offset"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Offset of the bus voltage measurement channel.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.power_total_error",
+   "domain": "pm",
+   "name": "power_total_error",
+   "dimension": "dimensionless",
+   "preferred_unit": "%",
+   "allowed_units": [
+    "%",
+    "[ppm]",
+    "[ppb]"
+   ],
+   "aliases": [
+    "power accuracy"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Total error of the computed power reading.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.energy_total_error",
+   "domain": "pm",
+   "name": "energy_total_error",
+   "dimension": "dimensionless",
+   "preferred_unit": "%",
+   "allowed_units": [
+    "%",
+    "[ppm]",
+    "[ppb]"
+   ],
+   "aliases": [
+    "energy accuracy"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Total error of the accumulated energy reading.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.current_adc_resolution",
+   "domain": "pm",
+   "name": "current_adc_resolution",
+   "dimension": "bits",
+   "preferred_unit": "bit",
+   "allowed_units": [
+    "bit"
+   ],
+   "aliases": [
+    "shunt ADC resolution"
+   ],
+   "statistics": [
+    "typ"
+   ],
+   "description": "Resolution of the shunt/current conversion."
+  },
+  {
+   "id": "pm.bus_adc_resolution",
+   "domain": "pm",
+   "name": "bus_adc_resolution",
+   "dimension": "bits",
+   "preferred_unit": "bit",
+   "allowed_units": [
+    "bit"
+   ],
+   "aliases": [
+    "VBUS ADC resolution"
+   ],
+   "statistics": [
+    "typ"
+   ],
+   "description": "Resolution of the bus voltage conversion."
+  },
+  {
+   "id": "pm.conversion_time",
+   "domain": "pm",
+   "name": "conversion_time",
+   "dimension": "time",
+   "preferred_unit": "s",
+   "allowed_units": [
+    "s",
+    "ms",
+    "us",
+    "ns"
+   ],
+   "aliases": [
+    "VCT",
+    "VSHCT"
+   ],
+   "statistics": [
+    "min",
+    "typ",
+    "max"
+   ],
+   "description": "Selectable conversion time per channel."
+  },
+  {
+   "id": "pm.integrated_shunt_resistance",
+   "domain": "pm",
+   "name": "integrated_shunt_resistance",
+   "dimension": "resistance",
+   "preferred_unit": "mOhm",
+   "allowed_units": [
+    "Ohm",
+    "mOhm",
+    "kOhm",
+    "MOhm",
+    "GOhm"
+   ],
+   "aliases": [
+    "RSHUNT internal"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Resistance of the on-chip shunt, where one is integrated."
+  },
+  {
+   "id": "pm.input_bias_current",
+   "domain": "pm",
+   "name": "input_bias_current",
+   "dimension": "current",
+   "preferred_unit": "A",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA",
+    "pA"
+   ],
+   "aliases": [
+    "IB"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Bias current into a sense or bus pin.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.cmrr",
+   "domain": "pm",
+   "name": "cmrr",
+   "dimension": "level_db",
+   "preferred_unit": "dB",
+   "allowed_units": [
+    "dB"
+   ],
+   "aliases": [
+    "CMRR"
+   ],
+   "statistics": [
+    "min",
+    "typ"
+   ],
+   "description": "Common-mode rejection of the shunt channel."
+  },
+  {
+   "id": "pm.temperature_sensor_accuracy",
+   "domain": "pm",
+   "name": "temperature_sensor_accuracy",
+   "dimension": "temperature_interval",
+   "preferred_unit": "K{delta}",
+   "allowed_units": [
+    "K{delta}",
+    "Cel{delta}"
+   ],
+   "aliases": [
+    "die temperature accuracy"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Error of the on-chip temperature reading.",
+   "symmetric_allowed": true
+  },
+  {
+   "id": "pm.temperature_sensor_resolution",
+   "domain": "pm",
+   "name": "temperature_sensor_resolution",
+   "dimension": "temperature_interval",
+   "preferred_unit": "K{delta}",
+   "allowed_units": [
+    "K{delta}",
+    "Cel{delta}"
+   ],
+   "aliases": [],
+   "statistics": [
+    "typ"
+   ],
+   "description": "Step size of the on-chip temperature reading."
+  },
+  {
+   "id": "pm.alert_response_time",
+   "domain": "pm",
+   "name": "alert_response_time",
+   "dimension": "time",
+   "preferred_unit": "s",
+   "allowed_units": [
+    "s",
+    "ms",
+    "us",
+    "ns"
+   ],
+   "aliases": [
+    "alert latency"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Delay from a limit being crossed to the alert pin changing."
+  },
+  {
+   "id": "pm.shutdown_leakage_input",
+   "domain": "pm",
+   "name": "shutdown_leakage_input",
+   "dimension": "current",
+   "preferred_unit": "A",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA",
+    "pA"
+   ],
+   "aliases": [],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Input leakage current while the monitor is shut down."
+  }
+ ]
+}

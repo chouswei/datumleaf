@@ -1,0 +1,124 @@
+# Datumleaf v0.1 design contract
+
+This file is the contract that the data job (records) and the MCP server job build on. Source of design: the scope document (sections 2, 5.3, 8.1, 10). Where this file and the code disagree, the code in `src/core/` and the files under `schema/`, `vocab/`, `config/` win; fix this file.
+
+States are **evidence levels, not guarantees**. The manufacturer's datasheet governs. No warranty.
+
+## 1. Repository layout
+
+```
+sysml/datumleaf.sysml        SysML v2 textual model: source of truth for the data model
+schema/*.schema.json         JSON Schema 2020-12: common, spec-record, part-file, source, history-event
+vocab/parameters.json        controlled parameter vocabulary (ids <domain>.<name>)
+vocab/units.json             offline UCUM unit table (factor, offset, dimension)
+config/policy.json           promotion thresholds and limits (starting values, human-owned)
+config/trust.json            maintainers[] and trusted_operators[]
+config/hosts.json            distributor blocklist, manufacturer host allowlist
+data/parts/<mfr>/<part>.json one file per part
+data/sources/<id>.json       one file per exact datasheet file (metadata only)
+data/history/audit.jsonl     append-only, hash-chained audit log
+src/core/                    shared library (validator, store, history, promotion engine)
+src/cli/validate.ts          `npm run validate`
+src/cli/append.ts            `npm run history:append -- <event-body.json>`
+test/                        vitest; fixtures under test/fixtures are fake ("Example Corp", example.com)
+```
+
+Never in git: PDFs and other binaries (CI rejects any tracked `*.pdf`, images, archives), datasheet prose, distributor or aggregator data (Digi-Key, Octopart/Nexar, Mouser, LCSC/JLCPCB/EasyEDA, SnapEDA and similar).
+
+**SysML note.** `sysml/datumleaf.sysml` was written by hand in SysML v2 textual notation. It has **not** been run through a SysML v2 parser or validator (none is available in this build); a SysMLEdge desk should run `validateModel` on it. What CI does check: the enum literals of `CommonParameter`, `VrefParameter`, `AdcParameter`, `PowerMonitorParameter` equal the names in `vocab/parameters.json` per domain (both directions), and `VerificationState`, `LimitKind`, `Statistic` equal the enums in `schema/common.schema.json`.
+
+## 2. Ids
+
+- Part id: `<manufacturer-slug>.<family-slug>`, e.g. `ti.ref50`. Part file: `data/parts/<manufacturer-slug>/<family-slug>.json`. Slugs are lowercase `[a-z0-9-]`.
+- Source id (`document_id`): a slug, equal to the file name in `data/sources/`.
+- `spec_id`: `<part id>/<grade or all>/<parameter id>/<condition summary>@<hash>`, e.g. `ti.ref50/high/vref.tempco/ta-40..125@c7f1a9`. The grade segment equals the record's `grade` (`all` when null). The summary is free text `[a-z0-9.+_-]`. The hash is the first 6 hex of sha256 over canonical JSON of `{t: table_defaults, r: row, s: by_statistic_overrides}` at creation. It is a disambiguator; the validator only warns if it no longer matches (a corrected condition keeps its spec_id).
+- Parameter id: `<domain>.<name>` with domain `vref`, `adc`, `pm` or `common`. A part's category (`vref`, `adc`, `power_monitor`) allows its own domain plus `common`.
+- Audit events are referenced by `seq` (1-based, equals line number in `audit.jsonl`).
+
+## 3. Records
+
+A `SpecRecord` (`schema/spec-record.schema.json`) is one stated value-set for one parameter of one part (and grade) under one set of conditions, from one table row of one document revision. It carries `version` (integer, starts at 1), `state`, `grade`, `parameter{id, symbol_in_datasheet, name_in_datasheet}`, `values{min, typ, max, symmetric, measure?, scales_with?, limit_kind}`, `conditions`, `citation`, `provenance.extracted_by` (the principal), `notes[]` (short, own words), `supersedes`.
+
+Rules enforced by `src/core/validate.ts`:
+
+- schema valid; parameter id in the vocabulary and in the part's domain; each statistic allowed for the parameter;
+- unit in `vocab/units.json`, in the parameter's `allowed_units`, and its dimension equals the parameter's dimension;
+- `si_value` equals `value * si_factor + si_offset` within relative 1e-9; `si_unit` equals the table's;
+- `min <= typ <= max` on SI values; at least one of the three present;
+- `symmetric: true` means stored values are magnitudes standing for plus/minus the value; allowed only where the parameter says `symmetric_allowed`; magnitudes must be >= 0;
+- ratiometric parameters (`scales_with` in the vocabulary, e.g. `vout`) must set `values.scales_with` equally and are dimensionless; the stored value is never multiplied silently; parameters with `measures` need `values.measure` of `rms` or `pp` (that is not part of the unit);
+- citation: `sha256` is 64 hex and equals the source's `sha256`; `1 <= pdf_page <= page_count`; `table_id` and `row_label` non-empty; `row_label` <= 120 characters; `quote` <= 200 characters; a prose-copy heuristic (>= 30 words or >= 3 sentences) warns on `row_label`, notes and long quotes; notes over 200 characters warn;
+- the grade is listed in the part's `grades` and at least one orderable maps to it (the orderable MPN -> grade map, each entry cited);
+- a `coverage: "no_source"` part is a shell: no records, no orderables;
+- stored `version`, `state` and content equal the replayed history (section 7).
+
+The datasheet's mistakes stay visible: store `condition_text` as printed and add a note instead of silently fixing it.
+
+## 4. Units policy
+
+`vocab/units.json` is the offline authority. No UCUM library validates codes; the table does.
+
+- `si_value = value * si_factor + si_offset`; the offset exists only on `K` and `Cel` (absolute temperature). Temperature differences use `K{delta}` and `Cel{delta}` (UCUM annotation, no offset).
+- Dimensionless units (`%`, `[ppm]`, `[ppb]`, `V/V`, `uV/V`, ...) keep their original unit in the record; `dB` and `bit` have their own dimensions (`level_db`, `bits`) and are never rescaled.
+- `rms` and `pp` are **not** in the unit; they are `values.measure`.
+- Sample rates use the annotation `{S}`: `{S}/s`, `10*3{S}/s` (kilo-samples), `10*6{S}/s`.
+- ppm per 1000 hours is `[ppm]/(1000.h)`.
+- Per-temperature units: `[ppm]/Cel`, `[ppm]/K`, `%/Cel`, `uV/Cel`, `nV/Cel`, `uA/Cel`; per-voltage `[ppm]/V`.
+
+## 5. Sources and hosts
+
+A source file holds metadata only: `document_id, url, manufacturer, title, document_type, revision, doc_date, sha256, byte_size, page_count, text_layer_sha256?, attestations[], authoritative`. The URL must be https and a manufacturer URL: distributor hosts are an **error** (labels such as `digikey`, `mouser`, `octopart`, `nexar`, `lcsc`, `jlcpcb`, `easyeda`, `snapeda`, `arrow`, `avnet`, `farnell`, `newark`, `rs-online`, `tme`), an unknown host is a **warning**. A second registration of the same sha256 is an attestation of the existing source, not a new file. A source has **hash consensus** when >= 2 distinct operators attested the same sha256 (computed from the audit log); a maintainer may mark it `authoritative`.
+
+## 6. Audit log and events
+
+`data/history/audit.jsonl`: one JSON object per line, never rewritten. Fields: `seq`, `ts`, `type`, `principal{operator_id, credential, run_id, agent_attestation?}`, `idempotency_key?`, `payload`, `prev_hash`, `hash`. `hash = sha256(canonicalJson(event without hash))` (sorted keys, no whitespace); the first event has `prev_hash` of 64 zeros. Helpers: `nextEvent`, `appendEvent`, `chain`, `verifyChain` in `src/core/history.ts`.
+
+| type | payload | effect |
+|---|---|---|
+| `add_source` | `{document_id, sha256}` | registers the source and the principal's attestation of the hash |
+| `attest_source` | `{document_id, sha256}` | another operator attests the same hash |
+| `add_part` | `{part_id, ...}` | informational (parts live in part files) |
+| `create` | `{spec_id, record}` | version 1 at `extracted`; `record` is the full record without `state` |
+| `edit` | `{spec_id, base_version, record}` | new version (`base_version + 1`) at `extracted`; the previous version is superseded; a stale `base_version` is invalid |
+| `check` | `{spec_id, record_version, mode: "check"\|"mismatch", re_extracted{values, conditions, grade?}, citation{source_id, sha256, pdf_page, table_id, row_label}, note?}` | an independent re-reading; verdict recomputed by the engine |
+| `verify` | `{spec_id, record_version, justification?}` | `checked` -> `verified` when the rules hold; an event whose conditions are unmet is invalid |
+| `dispute` | `{target{spec_id, record_version?} or {source_id} or {part_id}, reason, evidence?}` | opens a dispute; a record dispute puts the record into `disputed` |
+| `resolve` | `{ref: <seq of a check or dispute>, outcome, note?}` | maintainer only; closes a dissent or dispute |
+| `revert` | `{spec_id, restore_version, reason, record}` | maintainer, or trusted operator on their own edit; a NEW version with the restored content and restored evidence state; nothing is rewritten |
+
+Nothing is ever deleted. (A legal takedown purge is an owner decision outside this design.)
+
+## 7. States and promotion (the engine)
+
+`replay(events, ctx)` in `src/core/promotion.ts` recomputes every version's state. CI fails if a stored `state`, `version` or record content differs from the replay, if a record has no `create` event, or if a history record is missing from the data.
+
+States: `extracted`, `checked`, `verified`, `disputed`. `disputed` is an **overlay** (SCOPE section 10's contested/disputed): a version is shown as `disputed` while it has an open dissenting check or open dispute; its value stays visible and its evidence state is kept underneath, restored on resolution. States never move forward without evidence.
+
+- **extracted**: on `create`, `edit`, and `revert` of an `extracted` version. The record's own extraction never counts as a check.
+- **checked**: >= 1 independent matching check, no open dissenting check, no open dispute. Matching = same sha256, same pdf page and table, same values after unit normalisation (relative 1e-9 on SI values), same symmetric/measure, same conditions (table defaults, row, per-statistic overrides compared after normalisation; `condition_text` is ignored), same grade if given. A different page or table, or a differing reading, is a **mismatch**; mode `mismatch` is always a dissent. A check citing another sha256 is invalid and counts for nothing.
+- **independent** (`counted`): different `operator_id`, different `credential`, different `run_id` from the author **and** from every earlier check on the version (so one operator cannot check twice), and the version is current. A non-independent check is kept in the log, produces a warning and counts for nothing.
+- **verified, path A** (`config/policy.json`: 3 checks, 3 operators, 2 declared model families): >= 3 agreeing independent checks from >= 3 distinct operators and >= 2 distinct declared model families, the source has hash consensus or is authoritative, no open dissent or dispute.
+- **verified, path B**: the caller is a trusted operator (`config/trust.json`: `maintainers` or `trusted_operators`); the author or a matching checker is trusted; >= 1 independent matching check; the source hash is confirmed (consensus, authoritative, or attested by a trusted operator).
+- **disputed overlay**: a dissenting check or a `dispute` event. Only a maintainer `resolve` closes it. Auto-restore after re-checks, canary scores and sampling from SCOPE 10.2.5 are not implemented in v0.1.
+- **edit**: a new version at `extracted`; the old one is `superseded` (kept in history).
+- **revert**: a new event and version restoring a prior version's content and its prior evidence state (its recorded checks are carried along).
+
+`evaluateVerify` returns `{ok, path, unmet[]}`; the server uses it to answer `verify_record` with the unmet conditions. Trust changes are read from the current `config/trust.json`; revoking trust should be paired with a `dispute` or `revert`, because replay re-evaluates old `verify` events against the current file.
+
+**Trust boundary (important).** A local stdio server cannot authenticate operators. `operator_id` comes from local configuration or the agent's attestation and is **self-declared**; credential and run id are asserted by the client. The independence checks are therefore **advisory** until the remote service (v0.2) binds `operator_id` to a credential. The declared model family is always a claim. Treat `checked` and `verified` from a local server as evidence levels, not proof.
+
+## 8. Thresholds and policy
+
+`config/policy.json` holds N = 3, 3 operators, 2 model families, and limits (quote 200, row label 120, SI tolerance 1e-9). These are **starting values to tune**, owned by humans along with the vocabulary, units and schema.
+
+## 9. The core library (`src/core`, imported by the MCP server and CI)
+
+`loadStore(root)`, `validateStore/validateRepo`, `validateRecord`, `validateCitation`, `schemaErrors(kind, data)`, `UnitTable.toSI/quantity`, `classifyHost`, `replay`, `evaluateVerify`, `versionState`, `currentVersion`, `nextEvent/appendEvent/verifyChain`, `canonicalJson`, `conditionsHash`. Config, vocabulary and units are read from the data root and fall back to the bundled copies; schemas are always the bundled ones. A writer (the server) must: validate with `validateRecord`, append the event with `appendEvent`, write the part file with the replayed state, then re-run replay to confirm.
+
+## 10. pcbparts boundary
+
+Datumleaf stores what a datasheet **guarantees**, under which conditions, on which page. It never stores or returns distributor or JLC data: price, stock, lifecycle status (except a cited datasheet status statement), pinout, footprint, alternates, board usage. Join key is manufacturer + MPN family (+ grade); an LCSC code may be accepted as an alias that is only passed through. Every read response carries a `related` block that **names** the pcbparts call to make next (`jlc_get_part`, `part_lifecycle`, `board_search`) with the arguments to use. Datumleaf never calls pcbparts.
+
+## 11. Not in v0.1
+
+Canary sets, reputation scores, rate limits, scheduled tallies, source `possibly_superseded` demotion, per-orderable state, remote service and authentication.
