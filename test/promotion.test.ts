@@ -4,6 +4,10 @@ import { addSource, alice, bob, carol, checkBody, create, ctx, dave, edit, princ
 
 const attestTwice = [addSource(alice), addSource(bob)]; // hash consensus
 const resolve = (p: Principal, ref: number) => ({ type: 'resolve' as const, principal: p, payload: { ref, outcome: 'dismissed' } });
+const expectOverlay = (r: ReturnType<typeof run>) => {
+  expect(r.state).toBe('extracted'); // the evidence state is kept and reported separately
+  expect(r.disputed).toBe(true);
+};
 const dispute = (p: Principal) => ({ type: 'dispute' as const, principal: p, payload: { target: { spec_id: rec0.spec_id }, reason: 'wrong_value' } });
 
 describe('promotion: extracted -> checked', () => {
@@ -38,11 +42,11 @@ describe('promotion: extracted -> checked', () => {
   });
 
   it('treats a different number, page, table, sha256 or conditions as no match', () => {
-    expect(run([create(alice), checkBody(bob, rec0, { typ: 2.6 })]).state).toBe('disputed');
-    expect(run([create(alice), checkBody(bob, rec0, { pdf_page: 5 })]).state).toBe('disputed');
+    expectOverlay(run([create(alice), checkBody(bob, rec0, { typ: 2.6 })]));
+    expectOverlay(run([create(alice), checkBody(bob, rec0, { pdf_page: 5 })]));
     const cond = checkBody(bob, rec0);
     cond.payload.re_extracted.conditions = { ...rec0.conditions, row: { ambient_temperature: { value: 85, unit_ucum: 'Cel' } } };
-    expect(run([create(alice), cond]).state).toBe('disputed');
+    expectOverlay(run([create(alice), cond]));
     const wrongSha = run([create(alice), checkBody(bob, rec0, { sha: 'c'.repeat(64) })]);
     expect(wrongSha.state).toBe('extracted'); // invalid check: ignored, not even a dissent
     expect(wrongSha.cur!.checks[0].counted).toBe(false);
@@ -51,20 +55,34 @@ describe('promotion: extracted -> checked', () => {
   it('turns a dissenting check into a disputed overlay and a maintainer resolve restores the state', () => {
     const c = ctx({ maintainers: ['maint'] });
     const r = run([create(alice), checkBody(bob, rec0, { mode: 'mismatch' })], c);
-    expect(r.state).toBe('disputed');
-    expect(r.cur!.base).toBe('extracted'); // value stays visible, evidence state unchanged
+    expectOverlay(r); // evidence state stays extracted, overlay set
     const r2 = run([create(alice), checkBody(bob, rec0, { mode: 'mismatch' }), checkBody(carol, rec0), resolve(principal('maint'), 2)], c);
     expect(r2.state).toBe('checked'); // carol's matching check counts once the dissent is resolved
     // only a maintainer may resolve
     const r3 = run([create(alice), checkBody(bob, rec0, { mode: 'mismatch' }), resolve(carol, 2)], c);
     expect(r3.R.errors.join()).toMatch(/not a maintainer/);
-    expect(r3.state).toBe('disputed');
+    expectOverlay(r3);
+  });
+
+  it('keeps the evidence state of a checked record under a later dissent and blocks verification until it lifts', () => {
+    const c = ctx({ maintainers: ['maint'] });
+    const base = [...attestTwice, create(alice), checkBody(bob, rec0), checkBody(carol, rec0, { mode: 'mismatch' })];
+    const r = run(base, c);
+    expect(r.state).toBe('checked');
+    expect(r.disputed).toBe(true);
+    const blocked = run([...base, checkBody(dave, rec0), verify(alice, rec0)], c);
+    expect(blocked.state).toBe('checked');
+    expect(blocked.disputed).toBe(true);
+    expect(blocked.R.errors.join()).toMatch(/open dissenting check exists/);
+    const lifted = run([...base, resolve(principal('maint'), 5)], c);
+    expect(lifted.state).toBe('checked');
+    expect(lifted.disputed).toBe(false);
   });
 
   it('blocks promotion while a dispute is open', () => {
-    expect(run([create(alice), dispute(carol), checkBody(bob, rec0)]).state).toBe('disputed');
+    expectOverlay(run([create(alice), dispute(carol), checkBody(bob, rec0)]));
     const c = ctx({ maintainers: ['maint'] });
-    expect(run([create(alice), dispute(carol), checkBody(bob, rec0), resolve(principal('maint'), 2)], c).state).toBe('checked');
+    expect(run([create(alice), dispute(carol), checkBody(bob, rec0), resolve(principal('maint'), 2)], c)).toMatchObject({ state: 'checked', disputed: false });
   });
 });
 

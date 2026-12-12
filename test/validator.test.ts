@@ -94,6 +94,11 @@ describe('validator', () => {
     expect(errors(dir).join('\n')).toMatch(/stored state "verified" differs from replayed state "extracted"/);
   });
 
+  it('fails when the stored disputed overlay differs from the replayed overlay', () => {
+    const dir = repoFor(record({ disputed: true }));
+    expect(errors(dir).join('\n')).toMatch(/stored disputed overlay true differs from replayed overlay false/);
+  });
+
   it('fails when a record has no history', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'datumleaf-'));
     dirs.push(dir);

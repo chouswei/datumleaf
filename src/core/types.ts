@@ -1,4 +1,4 @@
-export type State = 'extracted' | 'checked' | 'verified' | 'disputed';
+export type State = 'extracted' | 'checked' | 'verified';
 export type Statistic = 'min' | 'typ' | 'max';
 
 export interface Quantity {
@@ -56,6 +56,8 @@ export interface SpecRecord {
   spec_id: string;
   version: number;
   state: State;
+  /** overlay, not a state: true while a dissenting check or dispute is open; absent means false */
+  disputed?: boolean;
   grade: string | null;
   parameter: { id: string; symbol_in_datasheet?: string; name_in_datasheet?: string };
   values: Values;

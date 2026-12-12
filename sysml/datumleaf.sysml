@@ -20,11 +20,12 @@ package Datumleaf {
 
     /*
      * States are evidence levels, not guarantees. The manufacturer's datasheet governs.
-     * `disputed` is the overlay for SCOPE section 10's contested/disputed condition: a record version is
-     * shown as disputed while it has an open dissenting check or an open dispute. Its value stays visible.
-     * When the overlay closes (a maintainer resolves it), the version returns to its evidence state.
+     * Disputes are an overlay, not a state (SCOPE 8.1): SpecRecord.disputed is true while the record version has an
+     * open dissenting check or an open dispute. The evidence state (extracted, checked, verified) is kept and reported
+     * separately, and promotion is blocked while the overlay is open. When a maintainer resolves the last open
+     * dissent or dispute, the overlay lifts and the version continues from its evidence state.
      */
-    enum def VerificationState { extracted; checked; verified; disputed; }
+    enum def VerificationState { extracted; checked; verified; }
 
     enum def LimitKind { guaranteed; typical; characterized; designedNotTested; }
 
@@ -120,6 +121,8 @@ package Datumleaf {
     part def SpecRecord {
         attribute specId : String;
         attribute version : Positive;
+        attribute evidenceState : VerificationState;
+        attribute disputed : Boolean; /* overlay, not a state; false when absent in the stored record */
         attribute parameterId : String;
         attribute minValue : Quantity[0..1];
         attribute typValue : Quantity[0..1];

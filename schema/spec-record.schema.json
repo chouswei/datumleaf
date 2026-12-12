@@ -9,6 +9,7 @@
     "spec_id": { "$ref": "common.schema.json#/$defs/specId" },
     "version": { "type": "integer", "minimum": 1 },
     "state": { "$ref": "common.schema.json#/$defs/state" },
+    "disputed": { "type": "boolean", "description": "Overlay, not a state: true while a dissenting check or dispute is open. Absent means false. Derived from the audit log." },
     "grade": { "type": ["string", "null"], "pattern": "^[a-z0-9-]+$" },
     "parameter": {
       "type": "object",

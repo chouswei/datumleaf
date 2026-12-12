@@ -34,7 +34,7 @@ export interface VersionInfo {
   content: any;
   author: Principal;
   created_seq: number;
-  /** evidence state ignoring the disputed overlay */
+  /** evidence state; the disputed overlay is derived from open checks/disputes, never stored here */
   base: 'extracted' | 'checked' | 'verified';
   superseded: boolean;
   checks: CheckInfo[];
@@ -55,9 +55,13 @@ export function openDissent(v: VersionInfo): boolean {
 export function openDispute(v: VersionInfo): boolean {
   return v.disputes.some((d) => !d.resolved);
 }
-/** Public state: a dissenting check or open dispute overlays `disputed`; the value stays visible. */
+/** Evidence state of a version: extracted, checked or verified. The disputed overlay never changes it. */
 export function versionState(v: VersionInfo): State {
-  return openDissent(v) || openDispute(v) ? 'disputed' : v.base;
+  return v.base;
+}
+/** Disputed overlay (SCOPE 8.1: disputes are an overlay, not a state): true while a dissenting check or a dispute is open. */
+export function versionDisputed(v: VersionInfo): boolean {
+  return openDissent(v) || openDispute(v);
 }
 export function currentVersion(r: ReplayResult, specId: string): VersionInfo | undefined {
   const l = r.versions.get(specId);
@@ -169,7 +173,7 @@ export function replay(events: HistoryEvent[], ctx: ReplayContext): ReplayResult
   const err = (e: HistoryEvent, m: string) => R.errors.push(`audit #${e.seq} (${e.type}): ${m}`);
   const warn = (e: HistoryEvent, m: string) => R.warnings.push(`audit #${e.seq} (${e.type}): ${m}`);
   const strip = (rec: any) => {
-    const { state: _s, ...rest } = rec ?? {};
+    const { state: _s, disputed: _d, ...rest } = rec ?? {};
     return rest;
   };
   const attest = (sha: string, op: string) => {
