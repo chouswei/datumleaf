@@ -4,7 +4,7 @@
   "title": "Datumleaf shared definitions",
   "$defs": {
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "state": { "enum": ["extracted", "checked", "verified", "disputed"] },
+    "state": { "enum": ["extracted", "checked", "verified"] },
     "limitKind": { "enum": ["guaranteed", "typical", "characterized", "designedNotTested"] },
     "statistic": { "enum": ["min", "typ", "max"] },
     "measure": { "enum": ["rms", "pp"] },

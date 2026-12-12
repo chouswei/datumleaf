@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  PACKAGE_ROOT, chain, conditionsHash, loadStore, replay, versionState,
+  PACKAGE_ROOT, chain, conditionsHash, loadStore, replay, versionDisputed, versionState,
   type EventBody, type HistoryEvent, type PartFile, type Principal, type ReplayContext, type Source, type SpecRecord, type Trust,
 } from '../../src/core/index.js';
 
@@ -65,7 +65,7 @@ export function record(over: Partial<SpecRecord> = {}, principalOver: Principal 
   return { ...r, ...over };
 }
 
-export const stripState = (r: SpecRecord) => { const { state: _s, ...rest } = r; return rest; };
+export const stripState = (r: SpecRecord) => { const { state: _s, disputed: _d, ...rest } = r; return rest; };
 
 /** audit bodies */
 export const addSource = (p: Principal, sha = SHA): EventBody => ({ type: 'add_source', principal: p, payload: { document_id: 'ex-ds-1', sha256: sha } });
@@ -91,7 +91,7 @@ export function run(bodies: EventBody[], c: ReplayContext = ctx()) {
   const events = chain(bodies);
   const R = replay(events, c);
   const v = R.versions.get(rec0.spec_id);
-  return { events, R, versions: v ?? [], cur: v?.[v.length - 1], state: v?.length ? versionState(v[v.length - 1]) : undefined };
+  return { events, R, versions: v ?? [], cur: v?.[v.length - 1], state: v?.length ? versionState(v[v.length - 1]) : undefined, disputed: v?.length ? versionDisputed(v[v.length - 1]) : undefined };
 }
 
 /** Write a minimal repo (data only; vocab, schema and config fall back to the package) and return its root. */

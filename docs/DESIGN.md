@@ -82,7 +82,7 @@ A source file holds metadata only: `document_id, url, manufacturer, title, docum
 | `edit` | `{spec_id, base_version, record}` | new version (`base_version + 1`) at `extracted`; the previous version is superseded; a stale `base_version` is invalid |
 | `check` | `{spec_id, record_version, mode: "check"\|"mismatch", re_extracted{values, conditions, grade?}, citation{source_id, sha256, pdf_page, table_id, row_label}, note?}` | an independent re-reading; verdict recomputed by the engine |
 | `verify` | `{spec_id, record_version, justification?}` | `checked` -> `verified` when the rules hold; an event whose conditions are unmet is invalid |
-| `dispute` | `{target{spec_id, record_version?} or {source_id} or {part_id}, reason, evidence?}` | opens a dispute; a record dispute puts the record into `disputed` |
+| `dispute` | `{target{spec_id, record_version?} or {source_id} or {part_id}, reason, evidence?}` | opens a dispute; a record dispute sets the `disputed` overlay on the record version |
 | `resolve` | `{ref: <seq of a check or dispute>, outcome, note?}` | maintainer only; closes a dissent or dispute |
 | `revert` | `{spec_id, restore_version, reason, record}` | maintainer, or trusted operator on their own edit; a NEW version with the restored content and restored evidence state; nothing is rewritten |
 
@@ -92,14 +92,14 @@ Nothing is ever deleted. (A legal takedown purge is an owner decision outside th
 
 `replay(events, ctx)` in `src/core/promotion.ts` recomputes every version's state. CI fails if a stored `state`, `version` or record content differs from the replay, if a record has no `create` event, or if a history record is missing from the data.
 
-States: `extracted`, `checked`, `verified`, `disputed`. `disputed` is an **overlay** (SCOPE section 10's contested/disputed): a version is shown as `disputed` while it has an open dissenting check or open dispute; its value stays visible and its evidence state is kept underneath, restored on resolution. States never move forward without evidence.
+States: `extracted`, `checked`, `verified`. `disputed` is **not a state** but an overlay flag on a record version (SCOPE 8.1; SCOPE 10's contested/disputed): `disputed: true` while the version has an open dissenting check or open dispute. The evidence state is kept and reported separately (`state` plus `disputed` in the stored record; `disputed` absent means false). While the overlay is open nothing is promoted: a matching check does not move `extracted` to `checked`, and `verify` is rejected. When a maintainer `resolve`s the last open dissent or dispute the overlay lifts and the version continues from its kept state. States never move forward without evidence.
 
 - **extracted**: on `create`, `edit`, and `revert` of an `extracted` version. The record's own extraction never counts as a check.
 - **checked**: >= 1 independent matching check, no open dissenting check, no open dispute. Matching = same sha256, same pdf page and table, same values after unit normalisation (relative 1e-9 on SI values), same symmetric/measure, same conditions (table defaults, row, per-statistic overrides compared after normalisation; `condition_text` is ignored), same grade if given. A different page or table, or a differing reading, is a **mismatch**; mode `mismatch` is always a dissent. A check citing another sha256 is invalid and counts for nothing.
 - **independent** (`counted`): different `operator_id`, different `credential`, different `run_id` from the author **and** from every earlier check on the version (so one operator cannot check twice), and the version is current. A non-independent check is kept in the log, produces a warning and counts for nothing.
 - **verified, path A** (`config/policy.json`: 3 checks, 3 operators, 2 declared model families): >= 3 agreeing independent checks from >= 3 distinct operators and >= 2 distinct declared model families, the source has hash consensus or is authoritative, no open dissent or dispute.
 - **verified, path B**: the caller is a trusted operator (`config/trust.json`: `maintainers` or `trusted_operators`); the author or a matching checker is trusted; >= 1 independent matching check; the source hash is confirmed (consensus, authoritative, or attested by a trusted operator).
-- **disputed overlay**: a dissenting check or a `dispute` event. Only a maintainer `resolve` closes it. Auto-restore after re-checks, canary scores and sampling from SCOPE 10.2.5 are not implemented in v0.1.
+- **disputed overlay** (a flag, not a state): set by a dissenting check or a `dispute` event. Only a maintainer `resolve` closes it. Auto-restore after re-checks, canary scores and sampling from SCOPE 10.2.5 are not implemented in v0.1.
 - **edit**: a new version at `extracted`; the old one is `superseded` (kept in history).
 - **revert**: a new event and version restoring a prior version's content and its prior evidence state (its recorded checks are carried along).
 

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { canonicalJson, sha256Hex } from './canonical.js';
 import { classifyHost } from './hosts.js';
 import { verifyChain } from './history.js';
-import { currentVersion, replay, versionState } from './promotion.js';
+import { currentVersion, replay, versionDisputed, versionState } from './promotion.js';
 import { PACKAGE_ROOT, SCHEMA_DIR, schemaErrors } from './schemas.js';
 import { loadStore, type Store } from './store.js';
 import { DOMAIN_ENUM, parseSysmlEnums } from './sysml.js';
@@ -192,7 +192,9 @@ export function validateStore(store: Store, opts: ValidateOptions = {}): Issue[]
       if (rec.version !== cur.version) out.push({ severity: 'error', file, spec_id: rec.spec_id, message: `stored version ${rec.version} differs from replayed version ${cur.version}` });
       const st = versionState(cur);
       if (rec.state !== st) out.push({ severity: 'error', file, spec_id: rec.spec_id, message: `stored state "${rec.state}" differs from replayed state "${st}"` });
-      const { state: _s, ...content } = rec as any;
+      const dis = versionDisputed(cur);
+      if ((rec.disputed ?? false) !== dis) out.push({ severity: 'error', file, spec_id: rec.spec_id, message: `stored disputed overlay ${rec.disputed ?? false} differs from replayed overlay ${dis}` });
+      const { state: _s, disputed: _d, ...content } = rec as any;
       if (canonicalJson(content) !== canonicalJson(cur.content)) out.push({ severity: 'error', file, spec_id: rec.spec_id, message: `record content differs from history version ${cur.version}` });
     }
   }
