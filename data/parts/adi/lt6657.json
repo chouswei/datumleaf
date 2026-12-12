@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.lt6657",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "LT6657",
+  "category": "vref",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

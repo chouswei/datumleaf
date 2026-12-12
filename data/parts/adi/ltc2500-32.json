@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.ltc2500-32",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "LTC2500-32",
+  "category": "adc",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

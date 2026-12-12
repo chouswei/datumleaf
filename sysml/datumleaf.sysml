@@ -180,7 +180,7 @@ package Datumleaf {
         noise_0p1_10hz_pp; noise_0p1_10hz_pp_ratiometric;
         noise_10hz_1khz_rms; noise_10hz_1khz_rms_ratiometric;
         longterm_drift; thermal_hysteresis; line_regulation;
-        load_regulation_source; load_regulation_sink; dropout_voltage;
+        load_regulation; load_regulation_source; load_regulation_sink; dropout_voltage;
         output_current_source; output_current_sink; short_circuit_current;
         settling_time; psrr; output_impedance; max_load_capacitance; trim_range;
     }
@@ -190,7 +190,7 @@ package Datumleaf {
         inl; dnl; offset_error; offset_drift; gain_error; gain_drift;
         snr; thd; sfdr; sinad; dynamic_range; cmrr; psrr; nmrr;
         input_current; input_impedance; input_voltage_range; reference_voltage_range;
-        conversion_latency; bandwidth;
+        conversion_latency; bandwidth; supply_current;
     }
 
     enum def PowerMonitorParameter {
@@ -201,5 +201,6 @@ package Datumleaf {
         current_adc_resolution; bus_adc_resolution; conversion_time; integrated_shunt_resistance;
         input_bias_current; cmrr; temperature_sensor_accuracy; temperature_sensor_resolution;
         alert_response_time; shutdown_leakage_input;
+        shunt_offset_psrr; bus_offset_drift; vbus_input_impedance;
     }
 }

@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.max6126",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "MAX6126",
+  "category": "vref",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

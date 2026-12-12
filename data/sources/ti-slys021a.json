@@ -1,0 +1,20 @@
+{
+ "document_id": "ti-slys021a",
+ "url": "https://www.ti.com/lit/ds/symlink/ina228.pdf",
+ "manufacturer": "Texas Instruments",
+ "title": "INA228 85-V, 20-bit power/energy/charge monitor with I2C interface datasheet",
+ "document_type": "datasheet",
+ "revision": "SLYS021A (as printed)",
+ "doc_date": "May 2022",
+ "sha256": "6dd06c522c1ea8847ca6c7486b35fc59fc9571a7129f4f3b26e15bdd453abaf9",
+ "byte_size": 2473545,
+ "page_count": 48,
+ "retrieved_at": "2026-12-12",
+ "attestations": [
+  {
+   "operator_id": "op-chouswei-local",
+   "at": "2026-12-12T14:50:42.545Z"
+  }
+ ],
+ "authoritative": false
+}

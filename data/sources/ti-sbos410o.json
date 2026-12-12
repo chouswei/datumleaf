@@ -1,0 +1,20 @@
+{
+ "document_id": "ti-sbos410o",
+ "url": "https://www.ti.com/lit/ds/symlink/ref50.pdf",
+ "manufacturer": "Texas Instruments",
+ "title": "REF50 and REF50E precision voltage reference datasheet",
+ "document_type": "datasheet",
+ "revision": "SBOS410O (as printed)",
+ "doc_date": "October 2025",
+ "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+ "byte_size": 5082555,
+ "page_count": 52,
+ "retrieved_at": "2026-12-12",
+ "attestations": [
+  {
+   "operator_id": "op-chouswei-local",
+   "at": "2026-12-12T14:50:42.544Z"
+  }
+ ],
+ "authoritative": false
+}

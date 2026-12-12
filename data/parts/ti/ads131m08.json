@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "ti.ads131m08",
+  "manufacturer": "Texas Instruments",
+  "manufacturer_slug": "ti",
+  "family": "ADS131M08",
+  "category": "adc",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

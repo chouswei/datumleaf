@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.ltc2946",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "LTC2946",
+  "category": "power_monitor",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

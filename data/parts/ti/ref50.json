@@ -1,0 +1,2429 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "ti.ref50",
+  "manufacturer": "Texas Instruments",
+  "manufacturer_slug": "ti",
+  "family": "REF50",
+  "category": "vref",
+  "coverage": "partial",
+  "grades": [
+   {
+    "id": "high",
+    "name": "High (REF50xxI)"
+   },
+   {
+    "id": "standard",
+    "name": "Standard (REF50xxAI)"
+   },
+   {
+    "id": "enhanced",
+    "name": "Enhanced (REF50xxEI)"
+   }
+  ],
+  "orderables": [
+   {
+    "mpn": "REF5025ID",
+    "grade": "high",
+    "variant": "SOIC-8",
+    "citation": {
+     "source_id": "ti-sbos410o",
+     "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+     "pdf_page": 3,
+     "printed_page": "3",
+     "table_id": "Table 4-1. Device VOUT Comparison (grades: Table 4-2)",
+     "row_label": "REF5025 orderable REF5025ID"
+    }
+   },
+   {
+    "mpn": "REF5025IDGK",
+    "grade": "high",
+    "variant": "VSSOP-8",
+    "citation": {
+     "source_id": "ti-sbos410o",
+     "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+     "pdf_page": 3,
+     "printed_page": "3",
+     "table_id": "Table 4-1. Device VOUT Comparison (grades: Table 4-2)",
+     "row_label": "REF5025 orderable REF5025IDGK"
+    }
+   },
+   {
+    "mpn": "REF5025AID",
+    "grade": "standard",
+    "variant": "SOIC-8",
+    "citation": {
+     "source_id": "ti-sbos410o",
+     "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+     "pdf_page": 3,
+     "printed_page": "3",
+     "table_id": "Table 4-1. Device VOUT Comparison (grades: Table 4-2)",
+     "row_label": "REF5025 orderable REF5025AID"
+    }
+   },
+   {
+    "mpn": "REF5025AIDGK",
+    "grade": "standard",
+    "variant": "VSSOP-8",
+    "citation": {
+     "source_id": "ti-sbos410o",
+     "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+     "pdf_page": 3,
+     "printed_page": "3",
+     "table_id": "Table 4-1. Device VOUT Comparison (grades: Table 4-2)",
+     "row_label": "REF5025 orderable REF5025AIDGK"
+    }
+   },
+   {
+    "mpn": "REF5025EID",
+    "grade": "enhanced",
+    "variant": "SOIC-8",
+    "citation": {
+     "source_id": "ti-sbos410o",
+     "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+     "pdf_page": 3,
+     "printed_page": "3",
+     "table_id": "Table 4-1. Device VOUT Comparison (grades: Table 4-2)",
+     "row_label": "REF5025 orderable REF5025EID"
+    }
+   }
+  ],
+  "variants": [
+   "REF5025"
+  ]
+ },
+ "records": [
+  {
+   "spec_id": "ti.ref50/all/vref.output_voltage/vout-ref5025@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.output_voltage",
+    "symbol_in_datasheet": "VOUT",
+    "name_in_datasheet": "Output Voltage"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 2.5,
+     "unit_ucum": "V",
+     "si_value": 2.5,
+     "si_unit": "V"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "REF5025"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "VOUT, REF5025"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/high/vref.initial_accuracy/initial-accuracy-high-grade-all-voltage-options@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "high",
+   "parameter": {
+    "id": "vref.initial_accuracy",
+    "name_in_datasheet": "Initial Accuracy"
+   },
+   "values": {
+    "min": null,
+    "typ": null,
+    "max": {
+     "value": 0.05,
+     "unit_ucum": "%",
+     "si_value": 0.0005,
+     "si_unit": "1"
+    },
+    "symmetric": true,
+    "limit_kind": {
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "All voltage options (1)"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Initial Accuracy, High Grade, all voltage options"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Printed min is the negative of the max; only the magnitude is stored (symmetric)."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/standard/vref.initial_accuracy/initial-accuracy-standard-grade-all-voltage-options@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "standard",
+   "parameter": {
+    "id": "vref.initial_accuracy",
+    "name_in_datasheet": "Initial Accuracy"
+   },
+   "values": {
+    "min": null,
+    "typ": null,
+    "max": {
+     "value": 0.1,
+     "unit_ucum": "%",
+     "si_value": 0.001,
+     "si_unit": "1"
+    },
+    "symmetric": true,
+    "limit_kind": {
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "All voltage options (1)"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Initial Accuracy, Standard Grade, all voltage options"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Printed min is the negative of the max; only the magnitude is stored (symmetric)."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.noise_0p1_10hz_pp_ratiometric/enpp-low-frequency-noise@eec7fa",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.noise_0p1_10hz_pp_ratiometric",
+    "symbol_in_datasheet": "enpp",
+    "name_in_datasheet": "Low Frequency noise"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 3,
+     "unit_ucum": "uV/V",
+     "si_value": 0.000003,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    },
+    "measure": "pp",
+    "scales_with": "vout"
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "bandwidth": {
+      "min": {
+       "value": 0.1,
+       "unit_ucum": "Hz"
+      },
+      "max": {
+       "value": 10,
+       "unit_ucum": "Hz"
+      }
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "f = 0.1Hz to 10Hz"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "enpp, Low Frequency noise"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Ratiometric: printed per volt of VOUT, never multiplied here (3 uVpp/V x 2.5 V = 7.5 uVpp would be derived, not printed)."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.noise_10hz_1khz_rms_ratiometric/en-output-voltage-noise@fb66e1",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.noise_10hz_1khz_rms_ratiometric",
+    "symbol_in_datasheet": "en",
+    "name_in_datasheet": "Output Voltage Noise"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 0.9,
+     "unit_ucum": "uV/V",
+     "si_value": 9e-7,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    },
+    "measure": "rms",
+    "scales_with": "vout"
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "bandwidth": {
+      "min": {
+       "value": 10,
+       "unit_ucum": "Hz"
+      },
+      "max": {
+       "value": 1000,
+       "unit_ucum": "Hz"
+      }
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "f = 10Hz to 1kHz"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "en, Output Voltage Noise"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/high/vref.tempco/dvout-dt-high-grade-ta-40c-to-125c@74f055",
+   "version": 1,
+   "state": "extracted",
+   "grade": "high",
+   "parameter": {
+    "id": "vref.tempco",
+    "symbol_in_datasheet": "dVOUT/dT",
+    "name_in_datasheet": "Output voltage temperature drift"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 2.5,
+     "unit_ucum": "[ppm]/Cel",
+     "si_value": 0.0000025,
+     "si_unit": "1/K"
+    },
+    "max": {
+     "value": 3,
+     "unit_ucum": "[ppm]/Cel",
+     "si_value": 0.000003,
+     "si_unit": "1/K"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "TA = –40°C to 125°C"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "dVOUT/dT, High grade, TA = -40C to 125C"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Unit printed as \"pm/℃\" in the text layer; the rendered page shows ppm/°C. Text kept as printed."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/standard/vref.tempco/dvout-dt-standard-grade-ta-40c-to-125c@74f055",
+   "version": 1,
+   "state": "extracted",
+   "grade": "standard",
+   "parameter": {
+    "id": "vref.tempco",
+    "symbol_in_datasheet": "dVOUT/dT",
+    "name_in_datasheet": "Output voltage temperature drift"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 3,
+     "unit_ucum": "[ppm]/Cel",
+     "si_value": 0.000003,
+     "si_unit": "1/K"
+    },
+    "max": {
+     "value": 8,
+     "unit_ucum": "[ppm]/Cel",
+     "si_value": 0.000008,
+     "si_unit": "1/K"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "TA = –40°C to 125°C"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "dVOUT/dT, Standard grade, TA = -40C to 125C"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Unit printed as \"pm/℃\" in the text layer; the rendered page shows ppm/°C. Text kept as printed."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.line_regulation/line-regulation-vin-vout-+-0.2v-to-18v@791cda",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.line_regulation",
+    "symbol_in_datasheet": "ΔVO(ΔVI)",
+    "name_in_datasheet": "Line regulation"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 1,
+     "unit_ucum": "[ppm]/V",
+     "si_value": 0.000001,
+     "si_unit": "1/V"
+    },
+    "max": {
+     "value": 3,
+     "unit_ucum": "[ppm]/V",
+     "si_value": 0.000003,
+     "si_unit": "1/V"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "VIN = (VOUT + 0.2V) to 18V(1)"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Line regulation, VIN = (VOUT + 0.2V) to 18V"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.line_regulation/line-regulation-vin-vout-+-0.2v-to-18v-ta-40c-to-125c@e09410",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.line_regulation",
+    "symbol_in_datasheet": "ΔVO(ΔVI)",
+    "name_in_datasheet": "Line regulation"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 1,
+     "unit_ucum": "[ppm]/V",
+     "si_value": 0.000001,
+     "si_unit": "1/V"
+    },
+    "max": {
+     "value": 5,
+     "unit_ucum": "[ppm]/V",
+     "si_value": 0.000005,
+     "si_unit": "1/V"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     },
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "VIN = (VOUT + 0.2V) TO 18V, TA = –40°C to 125°C(1)"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Line regulation, VIN = (VOUT + 0.2V) TO 18V, TA = -40C to 125C"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.load_regulation/load-regulation-10ma-iout-10ma-vin-vout-+-0.75v@7cf6e1",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.load_regulation",
+    "symbol_in_datasheet": "ΔVO(ΔIL)",
+    "name_in_datasheet": "Load regulation"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 20,
+     "unit_ucum": "[ppm]/mA",
+     "si_value": 0.02,
+     "si_unit": "1/A"
+    },
+    "max": {
+     "value": 30,
+     "unit_ucum": "[ppm]/mA",
+     "si_value": 0.03,
+     "si_unit": "1/A"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "load_current": {
+      "min": {
+       "value": -10,
+       "unit_ucum": "mA"
+      },
+      "max": {
+       "value": 10,
+       "unit_ucum": "mA"
+      }
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.75V",
+      "max_expr": "VOUT+0.75V"
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "–10mA < IOUT < 10mA, VIN = VOUT + 0.75V(2)"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Load regulation, -10mA < IOUT < 10mA, VIN = VOUT + 0.75V"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.load_regulation/load-regulation-10ma-iout-10ma-ta-40c-to-125c-typo-row@2e372d",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.load_regulation",
+    "symbol_in_datasheet": "ΔVO(ΔIL)",
+    "name_in_datasheet": "Load regulation"
+   },
+   "values": {
+    "min": null,
+    "typ": null,
+    "max": {
+     "value": 50,
+     "unit_ucum": "[ppm]/mA",
+     "si_value": 0.05,
+     "si_unit": "1/A"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.75V",
+      "max_expr": "VOUT+0.75V"
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "10mA < IOUT < 10mA, VIN = VOUT + 0.75V(2), TA = –40°C to 125°C"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Load regulation, 10mA < IOUT < 10mA, TA = -40C to 125C (typo row)"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Typo kept as printed: lower bound of the current range lacks its minus sign. Only a max is given."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.short_circuit_current/isc-short-circuit-current@e80bc7",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.short_circuit_current",
+    "symbol_in_datasheet": "ISC",
+    "name_in_datasheet": "Short circuit current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 25,
+     "unit_ucum": "mA",
+     "si_value": 0.025,
+     "si_unit": "A"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "output_voltage": {
+      "value": 0,
+      "unit_ucum": "V"
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "VOUT = 0"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "ISC, Short circuit current"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/high/vref.thermal_hysteresis/thermal-hysteresis-high-grade-vssop-8-cycle-1@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "high",
+   "parameter": {
+    "id": "vref.thermal_hysteresis",
+    "name_in_datasheet": "Thermal hysteresis"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 50,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00005,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "VSSOP-8, Cycle 1"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Thermal hysteresis, high grade, VSSOP-8, Cycle 1"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/high/vref.thermal_hysteresis/thermal-hysteresis-high-grade-vssop-8-cycle-2@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "high",
+   "parameter": {
+    "id": "vref.thermal_hysteresis",
+    "name_in_datasheet": "Thermal hysteresis"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 40,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00004,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "VSSOP-8, Cycle 2"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Thermal hysteresis, high grade, VSSOP-8, Cycle 2"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/high/vref.thermal_hysteresis/thermal-hysteresis-high-grade-soic-8-cycle-1@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "high",
+   "parameter": {
+    "id": "vref.thermal_hysteresis",
+    "name_in_datasheet": "Thermal hysteresis"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 70,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00007,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "SOIC-8, Cycle 1"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Thermal hysteresis, high grade, SOIC-8, Cycle 1"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/high/vref.thermal_hysteresis/thermal-hysteresis-high-grade-soic-8-cycle-2@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "high",
+   "parameter": {
+    "id": "vref.thermal_hysteresis",
+    "name_in_datasheet": "Thermal hysteresis"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 50,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00005,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "SOIC-8, Cycle 2"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Thermal hysteresis, high grade, SOIC-8, Cycle 2"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/standard/vref.thermal_hysteresis/thermal-hysteresis-standard-grade-vssop-8-cycle-1@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "standard",
+   "parameter": {
+    "id": "vref.thermal_hysteresis",
+    "name_in_datasheet": "Thermal hysteresis"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 70,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00007,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "VSSOP-8, Cycle 1"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Thermal hysteresis, standard grade, VSSOP-8, Cycle 1"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/standard/vref.thermal_hysteresis/thermal-hysteresis-standard-grade-vssop-8-cycle-2@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "standard",
+   "parameter": {
+    "id": "vref.thermal_hysteresis",
+    "name_in_datasheet": "Thermal hysteresis"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 40,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00004,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "VSSOP-8, Cycle 2"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Thermal hysteresis, standard grade, VSSOP-8, Cycle 2"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/standard/vref.thermal_hysteresis/thermal-hysteresis-standard-grade-soic-8-cycle-1@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "standard",
+   "parameter": {
+    "id": "vref.thermal_hysteresis",
+    "name_in_datasheet": "Thermal hysteresis"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 90,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00009,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "SOIC-8, Cycle 1"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Thermal hysteresis, standard grade, SOIC-8, Cycle 1"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/standard/vref.thermal_hysteresis/thermal-hysteresis-standard-grade-soic-8-cycle-2@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": "standard",
+   "parameter": {
+    "id": "vref.thermal_hysteresis",
+    "name_in_datasheet": "Thermal hysteresis"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 50,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00005,
+     "si_unit": "1"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "SOIC-8, Cycle 2"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Thermal hysteresis, standard grade, SOIC-8, Cycle 2"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.longterm_drift/long-term-stability-vssop-8-0-to-1000-hours@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.longterm_drift",
+    "symbol_in_datasheet": "ΔVOUT_LTD",
+    "name_in_datasheet": "Long-term stability"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 50,
+     "unit_ucum": "[ppm]/(1000.h)",
+     "si_value": 1.38888888889e-11,
+     "si_unit": "1/s"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "0 to 1000 hours"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Long-term stability, VSSOP-8, 0 to 1000 hours"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Table is not split by grade; applies to both REF50xxI and REF50xxAI.",
+    "Printed unit is ppm over the stated interval; stored as ppm per 1000 h (interval is 1000 h long)."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.longterm_drift/long-term-stability-vssop-8-1000-to-2000-hours@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.longterm_drift",
+    "symbol_in_datasheet": "ΔVOUT_LTD",
+    "name_in_datasheet": "Long-term stability"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 25,
+     "unit_ucum": "[ppm]/(1000.h)",
+     "si_value": 6.94444444444e-12,
+     "si_unit": "1/s"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "1000 to 2000 hours"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Long-term stability, VSSOP-8, 1000 to 2000 hours"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Table is not split by grade; applies to both REF50xxI and REF50xxAI.",
+    "Printed unit is ppm over the stated interval; stored as ppm per 1000 h (interval is 1000 h long)."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.longterm_drift/long-term-stability-soic-8-0-to-1000-hours@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.longterm_drift",
+    "symbol_in_datasheet": "ΔVOUT_LTD",
+    "name_in_datasheet": "Long-term stability"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 22,
+     "unit_ucum": "[ppm]/(1000.h)",
+     "si_value": 6.11111111111e-12,
+     "si_unit": "1/s"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "0 to 1000 hours"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Long-term stability, SOIC-8, 0 to 1000 hours"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Table is not split by grade; applies to both REF50xxI and REF50xxAI.",
+    "Printed unit is ppm over the stated interval; stored as ppm per 1000 h (interval is 1000 h long)."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.longterm_drift/long-term-stability-soic-8-1000-to-2000-hours@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.longterm_drift",
+    "symbol_in_datasheet": "ΔVOUT_LTD",
+    "name_in_datasheet": "Long-term stability"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 18,
+     "unit_ucum": "[ppm]/(1000.h)",
+     "si_value": 5e-12,
+     "si_unit": "1/s"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "1000 to 2000 hours"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI",
+    "row_label": "Long-term stability, SOIC-8, 1000 to 2000 hours"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Table is not split by grade; applies to both REF50xxI and REF50xxAI.",
+    "Printed unit is ppm over the stated interval; stored as ppm per 1000 h (interval is 1000 h long)."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/vref.settling_time/turn-on-settling-time-to-0.1@bcf1c4",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "vref.settling_time",
+    "name_in_datasheet": "Turn-on settling time"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 200,
+     "unit_ucum": "us",
+     "si_value": 0.0002,
+     "si_unit": "s"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "load_capacitance": {
+      "value": 0.000001,
+      "unit_ucum": "F"
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "To 0.1% with CL = 1μF"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 8,
+    "printed_page": "8",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI (continued)",
+    "row_label": "Turn-on settling time, to 0.1%"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/common.supply_voltage/vs-supply-voltage@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "common.supply_voltage",
+    "symbol_in_datasheet": "VS",
+    "name_in_datasheet": "Supply voltage"
+   },
+   "values": {
+    "min": null,
+    "typ": null,
+    "max": {
+     "value": 18,
+     "unit_ucum": "V",
+     "si_value": 18,
+     "si_unit": "V"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": "See note (1)"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 8,
+    "printed_page": "8",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI (continued)",
+    "row_label": "VS, Supply voltage"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [
+    "Min is printed as \"VOUT + 0.2 V\" (an expression, not stored as a number); footnote (1): for VOUT <= 2.5 V the minimum supply is 2.7 V."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/common.iq/quiescent-current@07c5c9",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "common.iq",
+    "symbol_in_datasheet": "IQ",
+    "name_in_datasheet": "Quiescent current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 0.8,
+     "unit_ucum": "mA",
+     "si_value": 0.0008,
+     "si_unit": "A"
+    },
+    "max": {
+     "value": 1,
+     "unit_ucum": "mA",
+     "si_value": 0.001,
+     "si_unit": "A"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {},
+    "condition_text": ""
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 8,
+    "printed_page": "8",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI (continued)",
+    "row_label": "Quiescent current"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ref50/all/common.iq/quiescent-current-40c-ta-125c@74f055",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "common.iq",
+    "symbol_in_datasheet": "IQ",
+    "name_in_datasheet": "Quiescent current"
+   },
+   "values": {
+    "min": null,
+    "typ": null,
+    "max": {
+     "value": 1.2,
+     "unit_ucum": "mA",
+     "si_value": 0.0012,
+     "si_unit": "A"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "load_current": {
+      "value": 0,
+      "unit_ucum": "mA"
+     },
+     "load_capacitance": {
+      "value": 1,
+      "unit_ucum": "uF"
+     },
+     "supply_voltage": {
+      "min_expr": "VOUT+0.2V",
+      "max": {
+       "value": 18,
+       "unit_ucum": "V"
+      }
+     }
+    },
+    "row": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "–40°C ≤ TA ≤ 125°C"
+   },
+   "citation": {
+    "source_id": "ti-sbos410o",
+    "sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6",
+    "pdf_page": 8,
+    "printed_page": "8",
+    "table_id": "6.5 Electrical Characteristics REF50xxI and REF50xxAI (continued)",
+    "row_label": "Quiescent current, -40C <= TA <= 125C"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "33b13191ad54693f9a4f52e226b354757ad092d2cec6b2c31dba2fecb710d0c6"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  }
+ ]
+}

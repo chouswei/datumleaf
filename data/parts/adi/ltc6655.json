@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.ltc6655",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "LTC6655",
+  "category": "vref",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

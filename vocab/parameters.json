@@ -653,6 +653,7 @@
     "bits"
    ],
    "statistics": [
+    "min",
     "typ"
    ],
    "description": "Nominal word length of the converter output."
@@ -1583,6 +1584,108 @@
     "max"
    ],
    "description": "Input leakage current while the monitor is shut down."
+  },
+  {
+   "id": "vref.load_regulation",
+   "domain": "vref",
+   "name": "load_regulation",
+   "dimension": "per_current",
+   "preferred_unit": "[ppm]/mA",
+   "allowed_units": [
+    "[ppm]/mA"
+   ],
+   "aliases": [
+    "ΔVO(ΔIL)"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Output change per unit load current, sourcing and sinking over one stated current range."
+  },
+  {
+   "id": "pm.shunt_offset_psrr",
+   "domain": "pm",
+   "name": "shunt_offset_psrr",
+   "dimension": "dimensionless",
+   "preferred_unit": "uV/V",
+   "allowed_units": [
+    "uV/V",
+    "[ppm]"
+   ],
+   "aliases": [
+    "PSRR"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "symmetric_allowed": true,
+   "description": "Shunt offset voltage change per volt of supply change."
+  },
+  {
+   "id": "pm.bus_offset_drift",
+   "domain": "pm",
+   "name": "bus_offset_drift",
+   "dimension": "voltage_per_temperature",
+   "preferred_unit": "uV/Cel",
+   "allowed_units": [
+    "uV/Cel",
+    "mV/Cel"
+   ],
+   "aliases": [
+    "dVos/dT (VBUS)"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "symmetric_allowed": true,
+   "description": "Drift of the bus-voltage offset with temperature."
+  },
+  {
+   "id": "pm.vbus_input_impedance",
+   "domain": "pm",
+   "name": "vbus_input_impedance",
+   "dimension": "resistance",
+   "preferred_unit": "MOhm",
+   "allowed_units": [
+    "kOhm",
+    "MOhm",
+    "GOhm"
+   ],
+   "aliases": [
+    "ZVBUS"
+   ],
+   "statistics": [
+    "min",
+    "typ",
+    "max"
+   ],
+   "description": "Input impedance of the bus-voltage pin."
+  },
+  {
+   "id": "adc.supply_current",
+   "domain": "adc",
+   "name": "supply_current",
+   "dimension": "current",
+   "preferred_unit": "mA",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA",
+    "nA"
+   ],
+   "aliases": [
+    "IAVDD",
+    "IDVDD",
+    "IIOVDD"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "description": "Current drawn from one supply rail in a stated mode; the rail is named in the row label."
   }
  ]
 }

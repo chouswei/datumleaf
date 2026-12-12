@@ -1,0 +1,20 @@
+{
+ "document_id": "ti-sbas946c",
+ "url": "https://www.ti.com/lit/ds/symlink/ads127l11.pdf",
+ "manufacturer": "Texas Instruments",
+ "title": "ADS127L11 24-bit delta-sigma ADC datasheet",
+ "document_type": "datasheet",
+ "revision": "SBAS946C (as printed)",
+ "doc_date": "September 2022",
+ "sha256": "1c4bd9a4a675a3c54ed6651029258783a1b145c75d8679fcf7cc4bee6f191da7",
+ "byte_size": 4238645,
+ "page_count": 90,
+ "retrieved_at": "2026-12-12",
+ "attestations": [
+  {
+   "operator_id": "op-chouswei-local",
+   "at": "2026-12-12T14:50:42.546Z"
+  }
+ ],
+ "authoritative": false
+}

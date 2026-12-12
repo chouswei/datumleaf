@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "ti.ina780",
+  "manufacturer": "Texas Instruments",
+  "manufacturer_slug": "ti",
+  "family": "INA780",
+  "category": "power_monitor",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

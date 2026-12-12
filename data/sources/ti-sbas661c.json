@@ -1,0 +1,20 @@
+{
+ "document_id": "ti-sbas661c",
+ "url": "https://www.ti.com/lit/ds/symlink/ads1262.pdf",
+ "manufacturer": "Texas Instruments",
+ "title": "ADS1262 and ADS1263 32-bit delta-sigma ADC datasheet",
+ "document_type": "datasheet",
+ "revision": "SBAS661C (as printed)",
+ "doc_date": "May 2021",
+ "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+ "byte_size": 4063085,
+ "page_count": 133,
+ "retrieved_at": "2026-12-12",
+ "attestations": [
+  {
+   "operator_id": "op-chouswei-local",
+   "at": "2026-12-12T14:50:42.546Z"
+  }
+ ],
+ "authoritative": false
+}
