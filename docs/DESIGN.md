@@ -122,3 +122,15 @@ Datumleaf stores what a datasheet **guarantees**, under which conditions, on whi
 ## 11. Not in v0.1
 
 Canary sets, reputation scores, rate limits, scheduled tallies, source `possibly_superseded` demotion, per-orderable state, remote service and authentication.
+
+## 12. MCP server (`src/server`)
+
+Local stdio server (`datumleaf --data <dir>`), built on `@modelcontextprotocol/sdk` with zod input schemas. It reuses `src/core` for the validator, hash-chained log and promotion engine; `src/core/confidence.ts` derives the per-record confidence block. Each call reloads the store from disk, so it always sees the current working tree.
+
+**Read tools** (all take `min_state`, default `extracted`): `resolve_part`, `get_specs`, `compare_parts`, `search_by_spec`, `cite`, `list_parameters`, `get_source`, `explain_discrepancy`, `get_history`. Records carry `state`, the `disputed` overlay and `confidence` (independent checks, operator and model-family spread, source hash consensus). `no_source` shells answer "not covered". Differing conditions are flagged in comparisons, not hidden. A `related` block names pcbparts calls without making them.
+
+**Write tools**: `edit_spec`, `add_part`, `add_source`, `check_record`, `verify_record`, `dispute`, `revert_edit`. Every write carries `idempotency_key`, `agent_attestation`, `run_id` (equal to the attestation's) and `declaration` (`facts_only`, `no_distributor_data`, both true). The envelope is `{ok, record_version, effect, state_after, disputed, validation{errors,warnings}, diff, audit_id}`; a retry with the same key returns the original result and no second event. Nothing deletes: `revert_edit` (maintainer, or trusted operator on their own edit, per `config/trust.json`) restores an earlier version as a new one. A maintainer lifts an overlay with `npm run history:append` (no `resolve` tool).
+
+**Apply flow**: refuse on `main`/`master`/detached HEAD, build the next store in memory, validate (only new problems count), refuse if the touched files have uncommitted changes, append events through core, write files, reload and re-validate from disk, then `git add` and one `git commit` on the current branch. Any failure restores the files. The server never pushes.
+
+**Limits**: operator identity is self-declared locally (independence is advisory until v0.2 binds it to a credential); no D1 or remote store; no network access of any kind; PDFs are never fetched, so hashes come from the caller's `accessed_pdf_sha256`.

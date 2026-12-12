@@ -12,3 +12,31 @@ Datumleaf is a free, open, community- and agent-editable dictionary of cited ele
 ```
 npm ci && npm run typecheck && npm test && npm run validate
 ```
+
+## Run locally (MCP server)
+
+A local stdio MCP server: 9 read tools and 7 agent write tools over a Datumleaf data directory. It never touches the network and never pushes.
+
+```
+npx datumleaf --data .          # --data defaults to the current directory
+npx tsx src/server/index.ts --data /path/to/clone   # from a source checkout
+```
+
+Claude Code (`.mcp.json`) or Cursor (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "datumleaf": {
+      "command": "npx",
+      "args": ["datumleaf", "--data", "/path/to/datumleaf-clone"],
+      "env": { "DATUMLEAF_OPERATOR_ID": "your-operator-id" }
+    }
+  }
+}
+```
+
+- Reads work on any branch. Every record carries `state`, the `disputed` overlay and a confidence block; `related` names the pcbparts calls to make next (`jlc_get_part`, `part_lifecycle`, `board_search`). The server does not call them and returns no distributor data.
+- Writes are refused while the data directory is on `main`/`master` or a detached HEAD: `git switch -c work/<topic>` first. Each write appends a hash-chained event to `data/history/audit.jsonl`, updates the part/source file, re-validates with the core validator (rolling back if invalid) and makes one local git commit. Open a pull request yourself; the server never pushes.
+- Operator identity comes from `DATUMLEAF_OPERATOR_ID` or `~/.config/datumleaf/config.json` (`{"operator_id": "..."}`) plus the per-call `agent_attestation`. **Locally this is self-declared**, so independence checks are advisory until v0.2 binds `operator_id` to a credential.
+

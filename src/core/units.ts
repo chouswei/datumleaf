@@ -17,6 +17,12 @@ export class UnitTable {
     if (!u) return undefined;
     return { si_value: value * u.si_factor + (u.si_offset ?? 0), si_unit: u.si_unit, dimension: u.dimension };
   }
+  /** Value in unit `code` for an SI value (inverse of toSI); undefined when the unit is unknown. */
+  fromSI(si: number, code: string): number | undefined {
+    const u = this.byCode.get(code);
+    if (!u) return undefined;
+    return Number(((si - (u.si_offset ?? 0)) / u.si_factor).toPrecision(12));
+  }
   /** Fill si_value and si_unit for a value in a known unit. */
   quantity(value: number, code: string): Quantity {
     const s = this.toSI(value, code);

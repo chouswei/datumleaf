@@ -8,3 +8,4 @@ export * from './store.js';
 export * from './sysml.js';
 export * from './promotion.js';
 export * from './validate.js';
+export * from './confidence.js';
