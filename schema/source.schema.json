@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datumleaf.dev/schema/source.schema.json",
+  "title": "Source: data/sources/<document_id>.json (metadata only, never the PDF)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["document_id", "url", "manufacturer", "title", "document_type", "revision", "doc_date", "sha256", "byte_size", "page_count", "attestations", "authoritative"],
+  "properties": {
+    "document_id": { "$ref": "common.schema.json#/$defs/slug" },
+    "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "manufacturer": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "document_type": { "enum": ["datasheet", "errata", "app_note", "other"] },
+    "revision": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "doc_date": { "type": "string", "maxLength": 40 },
+    "sha256": { "$ref": "common.schema.json#/$defs/sha256" },
+    "byte_size": { "type": "integer", "minimum": 1 },
+    "page_count": { "type": "integer", "minimum": 1 },
+    "text_layer_sha256": { "$ref": "common.schema.json#/$defs/sha256" },
+    "retrieved_at": { "type": "string", "maxLength": 40 },
+    "status": { "enum": ["current", "possibly_superseded"] },
+    "attestations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operator_id", "at"],
+        "properties": { "operator_id": { "type": "string", "minLength": 1 }, "at": { "type": "string" } }
+      }
+    },
+    "authoritative": { "type": "boolean" }
+  }
+}

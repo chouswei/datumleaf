@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datumleaf.dev/schema/spec-record.schema.json",
+  "title": "SpecRecord: one stated value-set, one parameter, one condition set, one table row",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_id", "version", "state", "grade", "parameter", "values", "conditions", "citation", "provenance", "notes", "supersedes"],
+  "properties": {
+    "spec_id": { "$ref": "common.schema.json#/$defs/specId" },
+    "version": { "type": "integer", "minimum": 1 },
+    "state": { "$ref": "common.schema.json#/$defs/state" },
+    "disputed": { "type": "boolean", "description": "Overlay, not a state: true while a dissenting check or dispute is open. Absent means false. Derived from the audit log." },
+    "grade": { "type": ["string", "null"], "pattern": "^[a-z0-9-]+$" },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(vref|adc|pm|common)\\.[a-z0-9_]+$" },
+        "symbol_in_datasheet": { "type": "string", "maxLength": 60 },
+        "name_in_datasheet": { "type": "string", "maxLength": 120 }
+      }
+    },
+    "values": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "typ", "max", "symmetric", "limit_kind"],
+      "properties": {
+        "min": { "$ref": "common.schema.json#/$defs/quantityOrNull" },
+        "typ": { "$ref": "common.schema.json#/$defs/quantityOrNull" },
+        "max": { "$ref": "common.schema.json#/$defs/quantityOrNull" },
+        "symmetric": { "type": "boolean" },
+        "measure": { "$ref": "common.schema.json#/$defs/measure" },
+        "scales_with": { "type": "string", "pattern": "^[a-z_]+$" },
+        "limit_kind": {
+          "type": "object",
+          "propertyNames": { "enum": ["min", "typ", "max"] },
+          "additionalProperties": { "$ref": "common.schema.json#/$defs/limitKind" }
+        }
+      }
+    },
+    "conditions": { "$ref": "common.schema.json#/$defs/conditions" },
+    "citation": { "$ref": "common.schema.json#/$defs/citation" },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["extracted_by"],
+      "properties": { "extracted_by": { "$ref": "common.schema.json#/$defs/principal" } }
+    },
+    "notes": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 300 } },
+    "supersedes": { "type": ["string", "null"], "maxLength": 200 }
+  }
+}

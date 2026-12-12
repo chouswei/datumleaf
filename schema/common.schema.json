@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datumleaf.dev/schema/common.schema.json",
+  "title": "Datumleaf shared definitions",
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "state": { "enum": ["extracted", "checked", "verified"] },
+    "limitKind": { "enum": ["guaranteed", "typical", "characterized", "designedNotTested"] },
+    "statistic": { "enum": ["min", "typ", "max"] },
+    "measure": { "enum": ["rms", "pp"] },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "specId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+/[a-z0-9-]+/(vref|adc|pm|common)\\.[a-z0-9_]+/[a-z0-9.+_-]+@[0-9a-f]{4,12}$"
+    },
+    "quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit_ucum", "si_value", "si_unit"],
+      "properties": {
+        "value": { "type": "number" },
+        "unit_ucum": { "type": "string", "minLength": 1 },
+        "si_value": { "type": "number" },
+        "si_unit": { "type": "string", "minLength": 1 }
+      }
+    },
+    "quantityOrNull": { "oneOf": [{ "$ref": "#/$defs/quantity" }, { "type": "null" }] },
+    "agentAttestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operator_id", "agent_label", "model_family", "model_id", "client_version", "run_id", "accessed_pdf_sha256"],
+      "properties": {
+        "operator_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "agent_label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "model_family": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "model_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "client_version": { "type": "string", "maxLength": 80 },
+        "run_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "accessed_pdf_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "principal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operator_id", "credential", "run_id"],
+      "properties": {
+        "operator_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "credential": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "run_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "agent_attestation": { "$ref": "#/$defs/agentAttestation" }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "sha256", "pdf_page", "table_id", "row_label"],
+      "properties": {
+        "source_id": { "$ref": "#/$defs/slug" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "pdf_page": { "type": "integer", "minimum": 1 },
+        "printed_page": { "type": ["string", "integer", "null"] },
+        "table_id": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "row_label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quote": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "conditionValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "number" },
+        "unit_ucum": { "type": "string" },
+        "min": { "type": "object" },
+        "max": { "type": "object" },
+        "min_expr": { "type": "string", "maxLength": 80 },
+        "max_expr": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "conditionMap": { "type": "object", "additionalProperties": { "$ref": "#/$defs/conditionValue" } },
+    "conditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table_defaults", "row", "by_statistic_overrides", "condition_text"],
+      "properties": {
+        "table_defaults": { "$ref": "#/$defs/conditionMap" },
+        "row": { "$ref": "#/$defs/conditionMap" },
+        "by_statistic_overrides": {
+          "type": "object",
+          "propertyNames": { "enum": ["min", "typ", "max"] },
+          "additionalProperties": { "$ref": "#/$defs/conditionMap" }
+        },
+        "condition_text": { "type": "string", "maxLength": 300 }
+      }
+    }
+  }
+}

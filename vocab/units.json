@@ -1,0 +1,457 @@
+{
+ "_comment": "Offline UCUM unit table. si_value = value * si_factor + si_offset (offset only on K and Cel absolute temperature). rms and pp are NOT part of the unit: records carry values.measure. Sample rates use the UCUM annotation {S}; kilo and mega via 10*3 and 10*6. ppm per 1000 h is [ppm]/(1000.h). No UCUM library validates these codes here; this table is the authority.",
+ "units": [
+  {
+   "code": "V",
+   "dimension": "voltage",
+   "si_factor": 1,
+   "si_unit": "V",
+   "description": "volt"
+  },
+  {
+   "code": "mV",
+   "dimension": "voltage",
+   "si_factor": 0.001,
+   "si_unit": "V",
+   "description": "millivolt"
+  },
+  {
+   "code": "uV",
+   "dimension": "voltage",
+   "si_factor": 0.000001,
+   "si_unit": "V",
+   "description": "microvolt"
+  },
+  {
+   "code": "nV",
+   "dimension": "voltage",
+   "si_factor": 1e-9,
+   "si_unit": "V",
+   "description": "nanovolt"
+  },
+  {
+   "code": "kV",
+   "dimension": "voltage",
+   "si_factor": 1000,
+   "si_unit": "V",
+   "description": "kilovolt"
+  },
+  {
+   "code": "A",
+   "dimension": "current",
+   "si_factor": 1,
+   "si_unit": "A",
+   "description": "ampere"
+  },
+  {
+   "code": "mA",
+   "dimension": "current",
+   "si_factor": 0.001,
+   "si_unit": "A",
+   "description": "milliampere"
+  },
+  {
+   "code": "uA",
+   "dimension": "current",
+   "si_factor": 0.000001,
+   "si_unit": "A",
+   "description": "microampere"
+  },
+  {
+   "code": "nA",
+   "dimension": "current",
+   "si_factor": 1e-9,
+   "si_unit": "A",
+   "description": "nanoampere"
+  },
+  {
+   "code": "pA",
+   "dimension": "current",
+   "si_factor": 1e-12,
+   "si_unit": "A",
+   "description": "picoampere"
+  },
+  {
+   "code": "W",
+   "dimension": "power",
+   "si_factor": 1,
+   "si_unit": "W",
+   "description": "watt"
+  },
+  {
+   "code": "mW",
+   "dimension": "power",
+   "si_factor": 0.001,
+   "si_unit": "W",
+   "description": "milliwatt"
+  },
+  {
+   "code": "uW",
+   "dimension": "power",
+   "si_factor": 0.000001,
+   "si_unit": "W",
+   "description": "microwatt"
+  },
+  {
+   "code": "kW",
+   "dimension": "power",
+   "si_factor": 1000,
+   "si_unit": "W",
+   "description": "kilowatt"
+  },
+  {
+   "code": "Ohm",
+   "dimension": "resistance",
+   "si_factor": 1,
+   "si_unit": "Ohm",
+   "description": "ohm"
+  },
+  {
+   "code": "mOhm",
+   "dimension": "resistance",
+   "si_factor": 0.001,
+   "si_unit": "Ohm",
+   "description": "milliohm"
+  },
+  {
+   "code": "kOhm",
+   "dimension": "resistance",
+   "si_factor": 1000,
+   "si_unit": "Ohm",
+   "description": "kiloohm"
+  },
+  {
+   "code": "MOhm",
+   "dimension": "resistance",
+   "si_factor": 1000000,
+   "si_unit": "Ohm",
+   "description": "megaohm"
+  },
+  {
+   "code": "GOhm",
+   "dimension": "resistance",
+   "si_factor": 1000000000,
+   "si_unit": "Ohm",
+   "description": "gigaohm"
+  },
+  {
+   "code": "F",
+   "dimension": "capacitance",
+   "si_factor": 1,
+   "si_unit": "F",
+   "description": "farad"
+  },
+  {
+   "code": "mF",
+   "dimension": "capacitance",
+   "si_factor": 0.001,
+   "si_unit": "F",
+   "description": "millifarad"
+  },
+  {
+   "code": "uF",
+   "dimension": "capacitance",
+   "si_factor": 0.000001,
+   "si_unit": "F",
+   "description": "microfarad"
+  },
+  {
+   "code": "nF",
+   "dimension": "capacitance",
+   "si_factor": 1e-9,
+   "si_unit": "F",
+   "description": "nanofarad"
+  },
+  {
+   "code": "pF",
+   "dimension": "capacitance",
+   "si_factor": 1e-12,
+   "si_unit": "F",
+   "description": "picofarad"
+  },
+  {
+   "code": "Hz",
+   "dimension": "frequency",
+   "si_factor": 1,
+   "si_unit": "Hz",
+   "description": "hertz"
+  },
+  {
+   "code": "kHz",
+   "dimension": "frequency",
+   "si_factor": 1000,
+   "si_unit": "Hz",
+   "description": "kilohertz"
+  },
+  {
+   "code": "MHz",
+   "dimension": "frequency",
+   "si_factor": 1000000,
+   "si_unit": "Hz",
+   "description": "megahertz"
+  },
+  {
+   "code": "GHz",
+   "dimension": "frequency",
+   "si_factor": 1000000000,
+   "si_unit": "Hz",
+   "description": "gigahertz"
+  },
+  {
+   "code": "s",
+   "dimension": "time",
+   "si_factor": 1,
+   "si_unit": "s",
+   "description": "second"
+  },
+  {
+   "code": "ms",
+   "dimension": "time",
+   "si_factor": 0.001,
+   "si_unit": "s",
+   "description": "millisecond"
+  },
+  {
+   "code": "us",
+   "dimension": "time",
+   "si_factor": 0.000001,
+   "si_unit": "s",
+   "description": "microsecond"
+  },
+  {
+   "code": "ns",
+   "dimension": "time",
+   "si_factor": 1e-9,
+   "si_unit": "s",
+   "description": "nanosecond"
+  },
+  {
+   "code": "min",
+   "dimension": "time",
+   "si_factor": 60,
+   "si_unit": "s",
+   "description": "minute"
+  },
+  {
+   "code": "h",
+   "dimension": "time",
+   "si_factor": 3600,
+   "si_unit": "s",
+   "description": "hour"
+  },
+  {
+   "code": "K",
+   "dimension": "temperature",
+   "si_factor": 1,
+   "si_offset": 0,
+   "si_unit": "K",
+   "description": "kelvin (absolute)"
+  },
+  {
+   "code": "Cel",
+   "dimension": "temperature",
+   "si_factor": 1,
+   "si_offset": 273.15,
+   "si_unit": "K",
+   "description": "degree Celsius, absolute temperature (offset applies)"
+  },
+  {
+   "code": "K{delta}",
+   "dimension": "temperature_interval",
+   "si_factor": 1,
+   "si_offset": 0,
+   "si_unit": "K",
+   "description": "temperature difference in kelvin (UCUM annotation {delta}; no offset)"
+  },
+  {
+   "code": "Cel{delta}",
+   "dimension": "temperature_interval",
+   "si_factor": 1,
+   "si_offset": 0,
+   "si_unit": "K",
+   "description": "temperature difference in degrees Celsius (annotation {delta}; no offset)"
+  },
+  {
+   "code": "%",
+   "dimension": "dimensionless",
+   "si_factor": 0.01,
+   "si_unit": "1",
+   "description": "percent"
+  },
+  {
+   "code": "[ppm]",
+   "dimension": "dimensionless",
+   "si_factor": 0.000001,
+   "si_unit": "1",
+   "description": "parts per million"
+  },
+  {
+   "code": "[ppb]",
+   "dimension": "dimensionless",
+   "si_factor": 1e-9,
+   "si_unit": "1",
+   "description": "parts per billion"
+  },
+  {
+   "code": "V/V",
+   "dimension": "dimensionless",
+   "si_factor": 1,
+   "si_unit": "1",
+   "description": "volt per volt (ratio)"
+  },
+  {
+   "code": "mV/V",
+   "dimension": "dimensionless",
+   "si_factor": 0.001,
+   "si_unit": "1",
+   "description": "millivolt per volt"
+  },
+  {
+   "code": "uV/V",
+   "dimension": "dimensionless",
+   "si_factor": 0.000001,
+   "si_unit": "1",
+   "description": "microvolt per volt (ratiometric specs)"
+  },
+  {
+   "code": "nV/V",
+   "dimension": "dimensionless",
+   "si_factor": 1e-9,
+   "si_unit": "1",
+   "description": "nanovolt per volt"
+  },
+  {
+   "code": "dB",
+   "dimension": "level_db",
+   "si_factor": 1,
+   "si_unit": "dB",
+   "description": "decibel (logarithmic; never rescaled)"
+  },
+  {
+   "code": "bit",
+   "dimension": "bits",
+   "si_factor": 1,
+   "si_unit": "bit",
+   "description": "bits"
+  },
+  {
+   "code": "[ppm]/Cel",
+   "dimension": "per_temperature",
+   "si_factor": 0.000001,
+   "si_unit": "1/K",
+   "description": "ppm per degree Celsius (interval)"
+  },
+  {
+   "code": "[ppm]/K",
+   "dimension": "per_temperature",
+   "si_factor": 0.000001,
+   "si_unit": "1/K",
+   "description": "ppm per kelvin"
+  },
+  {
+   "code": "%/Cel",
+   "dimension": "per_temperature",
+   "si_factor": 0.01,
+   "si_unit": "1/K",
+   "description": "percent per degree Celsius"
+  },
+  {
+   "code": "uV/Cel",
+   "dimension": "voltage_per_temperature",
+   "si_factor": 0.000001,
+   "si_unit": "V/K",
+   "description": "microvolt per degree Celsius"
+  },
+  {
+   "code": "nV/Cel",
+   "dimension": "voltage_per_temperature",
+   "si_factor": 1e-9,
+   "si_unit": "V/K",
+   "description": "nanovolt per degree Celsius"
+  },
+  {
+   "code": "mV/Cel",
+   "dimension": "voltage_per_temperature",
+   "si_factor": 0.001,
+   "si_unit": "V/K",
+   "description": "millivolt per degree Celsius"
+  },
+  {
+   "code": "uA/Cel",
+   "dimension": "current_per_temperature",
+   "si_factor": 0.000001,
+   "si_unit": "A/K",
+   "description": "microampere per degree Celsius"
+  },
+  {
+   "code": "nA/Cel",
+   "dimension": "current_per_temperature",
+   "si_factor": 1e-9,
+   "si_unit": "A/K",
+   "description": "nanoampere per degree Celsius"
+  },
+  {
+   "code": "[ppm]/V",
+   "dimension": "per_voltage",
+   "si_factor": 0.000001,
+   "si_unit": "1/V",
+   "description": "ppm per volt (line regulation)"
+  },
+  {
+   "code": "uV/mA",
+   "dimension": "resistance",
+   "si_factor": 0.001,
+   "si_unit": "Ohm",
+   "description": "microvolt per milliampere (load regulation)"
+  },
+  {
+   "code": "[ppm]/mA",
+   "dimension": "per_current",
+   "si_factor": 0.001,
+   "si_unit": "1/A",
+   "description": "ppm per milliampere (load regulation)"
+  },
+  {
+   "code": "[ppm]/(1000.h)",
+   "dimension": "drift_rate",
+   "si_factor": 2.7777777777777774e-13,
+   "si_unit": "1/s",
+   "description": "ppm per 1000 hours (long-term drift)"
+  },
+  {
+   "code": "{S}/s",
+   "dimension": "sample_rate",
+   "si_factor": 1,
+   "si_unit": "1/s",
+   "description": "samples per second (UCUM annotation {S})"
+  },
+  {
+   "code": "10*3{S}/s",
+   "dimension": "sample_rate",
+   "si_factor": 1000,
+   "si_unit": "1/s",
+   "description": "kilo-samples per second (10*3 is the UCUM power of ten)"
+  },
+  {
+   "code": "10*6{S}/s",
+   "dimension": "sample_rate",
+   "si_factor": 1000000,
+   "si_unit": "1/s",
+   "description": "mega-samples per second"
+  },
+  {
+   "code": "V/s",
+   "dimension": "slew_rate",
+   "si_factor": 1,
+   "si_unit": "V/s",
+   "description": "volt per second"
+  },
+  {
+   "code": "V/us",
+   "dimension": "slew_rate",
+   "si_factor": 1000000,
+   "si_unit": "V/s",
+   "description": "volt per microsecond"
+  }
+ ]
+}

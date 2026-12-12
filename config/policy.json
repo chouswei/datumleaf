@@ -1,0 +1,7 @@
+{
+  "_comment": "Starting values to tune by experiment, not measured. Humans own this file (SCOPE 10.2.3).",
+  "promotion": {
+    "verified_path_a": { "checks_required": 3, "distinct_operators": 3, "distinct_model_families": 2 }
+  },
+  "limits": { "quote_max": 200, "row_label_max": 120, "si_relative_tolerance": 1e-9 }
+}
