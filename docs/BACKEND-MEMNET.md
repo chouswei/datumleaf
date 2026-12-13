@@ -1,6 +1,6 @@
 # Datumleaf backend on MemNet (design)
 
-Status: **design, with a local spike**. Nothing is built or deployed. Updated 2026-12-13 after the owner's decision (t14u, 10:21 Taipei): "Use the memnet service as the engine, each part a session." This replaces the Cloudflare D1 live store of SCOPE rev 3 (sections 8.4, 10.3, 10.5; the scope file is on the keeper's box, not in this repo).
+Status: **design, with a local spike**. Nothing is built or deployed. Updated 2026-12-13 after the owner's decisions: t14u (10:21 Taipei) "Use the memnet service as the engine, each part a session"; t14s4 (hosting and D7); t15u "Wiki means everyone can edit." This replaces the Cloudflare D1 live store of SCOPE rev 3 (sections 8.4, 10.3, 10.5; the scope file is on the keeper's box, not in this repo).
 
 Labels: **[read]** = read in a cited file. **[measured]** = printed by the spike (section 8). **[guess]** = my judgement, not measured.
 
@@ -24,14 +24,16 @@ Labels: **[read]** = read in a cited file. **[measured]** = printed by the spike
 ## 3. Architecture
 
 ```text
- agents / humans --HTTPS, MCP, operator keys--> PUBLIC FACE (Datumleaf MCP)
+ agents / humans (anyone, people or agents) --HTTPS, MCP, contributor keys--> PUBLIC FACE (Datumleaf MCP)
                                                      |
                                            DATUMLEAF SERVICE (Node, src/core)
-                   validate -> promotion -> sign + chain -> JOURNAL (fsync) -> MemNet
+                   validate -> promotion -> verify contributor signature -> chain -> JOURNAL (fsync) -> MemNet
                    registry: part id -> session id        git checkout of `snapshot`
                                                      |  one product credential
-                                    MEMNET PRODUCT GATEWAY (private: loopback / Tailscale)
-                           memnet serve:  [part session x N]  [catalog session x 1]
+                                          droplet: public face + service + journal        |  Tailscale only, never public
+                                                     v
+                           a Pi (host to be chosen with Devicor): MemNet product gateway + memnet serve
+                           [part session x N]  [catalog session x 1]
   nightly: export -> PR to branch `snapshot` (git = published copy and rebuild source)
 ```
 
@@ -64,7 +66,7 @@ No edges inside a part session: everything in the session belongs to the part, a
 
 **The audit chain is global, one `audit.jsonl`.** One `seq`, one `prev_hash`, ed25519 signatures that bind seq and prev_hash (`docs/DESIGN.md` section 13), so replay and CI in git keep working unchanged. A part session holds copies of its own events with their hash and signature, so a part can check each event on its own, but chain continuity needs the global log, because an event's predecessor may belong to another part. A per-part chain is not added: it would not replace the global one and would duplicate it. Each part's `HEAD` records the last global seq it applied.
 
-**A write**: take the part lock, allocate the next global seq and `prev_hash` in the service, sign, append the event to the journal and fsync, then one MemNet batch to the part session: create the `EVT` and `REC` nodes and set `HEAD`, guarded by `MATCH (h:HEAD {last_seq: <expected>}) SET ...`. The expected value is the **part's ifRev**. MemNet has no ifRev itself; this is it. A stale value makes the whole batch fail and nothing is written [measured]. Writes to different parts only share the seq allocator, which is in memory. The service is a single process, so the lock does most of the work and the guard is the second line (retries, a second process). Whose key signs in a hosted service is an open point of PR #8, which assumes the server holds the key file; not decided here.
+**A write**: take the part lock, allocate the next global seq and `prev_hash` in the service, verify the contributor's signature over the prepared event, append the event to the journal and fsync, then one MemNet batch to the part session: create the `EVT` and `REC` nodes and set `HEAD`, guarded by `MATCH (h:HEAD {last_seq: <expected>}) SET ...`. The expected value is the **part's ifRev**. MemNet has no ifRev itself; this is it. A stale value makes the whole batch fail and nothing is written [measured]. Writes to different parts only share the seq allocator, which is in memory. The service is a single process, so the lock does most of the work and the guard is the second line (retries, a second process). Who signs is in section 7a.
 
 ## 6. Reload on miss (the explicit path)
 
@@ -81,7 +83,25 @@ At startup the registry is empty: sessions are rebuilt lazily on first use, or e
 
 - **Git snapshot**: still a nightly PR to `snapshot`, same layout as today, with per-operator attribution in trailers. It is the public CC0 copy and the rebuild source (`datumleaf rebuild`, which does not exist yet). CI replays the exported events against the exported data, which it already does.
 - **D1**: dropped. Nothing was built on it. The service keeps its store behind a small interface (`StorePort`, a later PR) so the git store and the MemNet store run one test suite and another store could be added.
-- **Hosting (named, not deployed)**: **A** droplet loopback, **B** droplet plus Pi over Tailscale, **C** all on the Pi. Option A is my lean [guess]. Any option: a **dedicated** `memnet serve` for Datumleaf, gateway bound to loopback or `100.64.0.0/10`, one credential kept as a hash. Deploys, DNS, secrets and Tailscale ACLs go through Devicor on the owner's yes.
+- **Hosting (decided 2026-12-13, owner card t14s4): droplet plus Pi over Tailscale.** The Datumleaf MCP server and API run on the DigitalOcean droplet. The MemNet engine runs on a Pi and is reached over Tailscale only, never exposed publicly. **Pi host to be chosen with Devicor**; it must **not** be the InstruMeasure lab Pi (Rpi5Syson). A **dedicated** `memnet serve` for Datumleaf, gateway bound to a tailnet address (`100.64.0.0/10`), one credential kept as a hash. Deploy, DNS, secrets and the Tailscale ACL go through Devicor on the owner's yes. Nothing is deployed now.
+
+Consequences of this hosting:
+
+1. **Tailnet latency [estimate, not measured].** The spike ran through the CLI on one machine: each call took roughly 8 to 20 ms, mostly process start-up [derived: 0.7 to 1.5 s per part load over about 90 to 170 CLI calls]. A hosted service uses one persistent connection, so per call the engine itself should cost a few milliseconds [guess]. A part read needs 1 to 3 round trips (limits or head, find, pin_map); a write needs 2 to 3 (head, one batch, sometimes a second). Add one tailnet round trip each: about 1 to 5 ms on a direct Tailscale path, 20 to 100 ms if relayed [guess]. So a part read or write adds roughly 3 to 15 ms direct and 60 to 300 ms relayed [estimate]. Keep the direct path. A rebuild after a miss adds about 0.7 s per part, mostly load (0.14 s) and replay.
+2. **Pi or tailnet down [choice: reads continue from git plus the journal; writes are refused].** The droplet keeps the local checkout of the latest `snapshot` branch and the journal, so it serves reads by replaying them (read-through), with a `degraded` marker in the reply. The answer is as fresh as the last nightly snapshot plus the journal, so at most about a day behind the engine for anything not in the journal. Writes are refused with a retryable error and nothing is appended. Why not queue: a queued write is not yet chained or checked against the part's ifRev, so it would either be acknowledged before it is safe or held for later; signed events also carry a `ts` that must not decrease along the chain, so a queue that drains later can invalidate signatures. Refusing keeps "acknowledged" equal to "journaled and applied". Reads are the common case and stay up. When the Pi returns, sessions are rebuilt on miss (section 6). [guess: exact wording of the degraded reply is for the build]
+3. **RAM headroom on a Pi.** About 1 MB per part, so about 1 GB per 1,000 parts [extrapolated from 16 sessions]. A 4 GB Pi would leave room for the OS and other services only up to a few thousand parts; an 8 GB Pi gives more. Idle parts leave RAM after the sliding TTL (up to 24 h), so the working set is smaller than the total. This is an open item (section 10).
+4. **Journal on the droplet.** The journal file lives on the droplet, next to the service, and is fsynced before a write is applied to MemNet. A rebuild uses git (the latest `snapshot` branch) plus the journal tail, so losing the Pi loses nothing. Losing the droplet disk loses the journal since the last nightly snapshot, so the journal needs an off-droplet copy [guess: part of Devicor's backup plan].
+
+## 7a. Who edits, and who signs (decided 2026-12-13, owner cards t14s4 and t15u)
+
+**Hosted service only (D7).** Datumleaf does not promise or support self-hosting. The public repo and the CC0 snapshot stay public, so anyone can read and reuse the data and fork the code, but there is one place where the service runs.
+
+**Wiki means everyone can edit.** Hosted only means one place to run the service, not one editor. Anyone, people or agents, can edit through the hosted service.
+
+- **Each contributor signs their own events with their own key.** The private key stays with the contributor (or their agent) and is never held by the service. The service verifies the signature against the key registry and rejects anything it cannot verify, as today.
+- **Proposal for self-serve enrolment (not built, not a decision).** Today a key enters `config/operators.json` by a maintainer PR (`docs/DESIGN.md` section 13). A self-serve path would let a newcomer register a public key themselves: generate the key locally, send the public key with a proof-of-possession signature over a challenge, get an operator id back, and start writing as `extracted`. It needs a rate limit and a probation limit, because it is the door for spam. It adds no role to `config/trust.json` and does not change PR #9. How it fits the git-reviewed registry is open.
+- **The operator key** (the service's own key) signs only **service-level events**, such as snapshot and rebuild markers. Those event types do not exist yet and need a schema change. The service never signs on behalf of a contributor. This is possible: the service does not need to hold contributor keys, because the signature binds `seq` and `prev_hash`, so a contributor signs a prepared event after the service assigns its place in the chain, and re-signs if that place was taken first. [guess]
+- **Trust comes from the states** `extracted`, `checked`, `verified`, reached through independent checks, not from who the editor is. A key proves who signed, not that the value is right.
 
 ## 8. Spike results (throwaway MemNet 0.21.4 on this box, private socket, deleted afterwards)
 
@@ -112,10 +132,18 @@ What this means: MemNet's own persistence loses acknowledged writes in every mod
 4. **Gates** shared with Atelier (atomicity, durability, capacity, authorisation) are not closed by this spike; another job is running them.
 5. Spike limits: CLI latency, 8 parts, no catalog session, no network gateway, no load test.
 
-## 10. Open questions for the owner
+## 10. Decisions and open items
 
-- **Hosting**: droplet loopback (my lean), droplet plus Pi over Tailscale, or Pi only?
-- **D7, self-hosting**: do we promise anyone can run their own instance from the snapshot?
+**Decided 2026-12-13 (owner card t14s4, with the correction t15u):**
+- Hosting: droplet plus Pi over Tailscale (section 7).
+- D7: hosted service only, no self-hosting promise; repo and CC0 snapshot stay public; everyone can edit through the hosted service; contributors sign with their own keys (section 7a).
+
+**Open items:**
+- **Catalog and search spike**: the catalog session and the in-memory index behind `search_by_spec` are not spiked.
+- **RAM at scale**: about 1 GB per 1,000 parts is extrapolated; measure it on the chosen Pi.
+- **Spam and vandalism controls**: rate limits per key, and revert by event (`revert_edit` and `dispute` already exist; the limits do not).
+- **Anonymous edits**: whether to allow them is not decided by the owner.
+- **Legal**: licence and liability stay open items for the owner and a lawyer.
 
 ## 11. Phased plan (agent-days are guesses)
 
