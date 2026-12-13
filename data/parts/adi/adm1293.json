@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.adm1293",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "ADM1293",
+  "category": "power_monitor",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

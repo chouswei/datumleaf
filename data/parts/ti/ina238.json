@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "ti.ina238",
+  "manufacturer": "Texas Instruments",
+  "manufacturer_slug": "ti",
+  "family": "INA238",
+  "category": "power_monitor",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

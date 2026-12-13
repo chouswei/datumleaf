@@ -1,0 +1,20 @@
+{
+ "document_id": "ti-slys023a",
+ "url": "https://www.ti.com/lit/ds/symlink/ina229.pdf",
+ "manufacturer": "Texas Instruments",
+ "title": "INA229 85-V, 20-bit power/energy/charge monitor with SPI interface datasheet",
+ "document_type": "datasheet",
+ "revision": "SLYS023A (as printed)",
+ "doc_date": "May 2022",
+ "sha256": "a77b10ef6394b742f11d07d7d8d53bd23fcc55c8c24baab21d0b163765deedde",
+ "byte_size": 2512146,
+ "page_count": 47,
+ "retrieved_at": "2026-12-12",
+ "attestations": [
+  {
+   "operator_id": "op-chouswei-local",
+   "at": "2026-12-12T14:50:42.545Z"
+  }
+ ],
+ "authoritative": false
+}

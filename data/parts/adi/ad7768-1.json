@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.ad7768-1",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "AD7768-1",
+  "category": "adc",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.ad4630-24",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "AD4630-24",
+  "category": "adc",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "adi.adr4525",
+  "manufacturer": "Analog Devices",
+  "manufacturer_slug": "adi",
+  "family": "ADR4525",
+  "category": "vref",
+  "coverage": "no_source",
+  "grades": [],
+  "orderables": []
+ },
+ "records": []
+}

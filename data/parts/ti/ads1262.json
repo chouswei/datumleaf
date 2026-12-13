@@ -1,0 +1,2239 @@
+{
+ "schema_version": "0.1",
+ "part": {
+  "id": "ti.ads1262",
+  "manufacturer": "Texas Instruments",
+  "manufacturer_slug": "ti",
+  "family": "ADS1262",
+  "category": "adc",
+  "coverage": "partial",
+  "grades": [],
+  "orderables": []
+ },
+ "records": [
+  {
+   "spec_id": "ti.ads1262/all/adc.input_current/absolute-input-current-gain-32@60bd31",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.input_current",
+    "name_in_datasheet": "Absolute input current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 2,
+     "unit_ucum": "nA",
+     "si_value": 2e-9,
+     "si_unit": "A"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {
+     "gain": {
+      "value": 32,
+      "unit_ucum": "1"
+     }
+    },
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Gain = 32"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Absolute input current, Gain = 32"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.input_current/absolute-input-current-pga-bypassed@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.input_current",
+    "name_in_datasheet": "Absolute input current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 150,
+     "unit_ucum": "nA",
+     "si_value": 1.5e-7,
+     "si_unit": "A"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "PGA bypassed"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Absolute input current, PGA bypassed"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.input_current/differential-input-current-gain-32@60bd31",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.input_current",
+    "name_in_datasheet": "Differential input current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 0.1,
+     "unit_ucum": "nA",
+     "si_value": 1e-10,
+     "si_unit": "A"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {
+     "gain": {
+      "value": 32,
+      "unit_ucum": "1"
+     }
+    },
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Gain = 32"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Differential input current, Gain = 32"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.input_current/differential-input-current-pga-bypassed-vin-5-v@340e64",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.input_current",
+    "name_in_datasheet": "Differential input current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 150,
+     "unit_ucum": "nA",
+     "si_value": 1.5e-7,
+     "si_unit": "A"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {
+     "differential_input_voltage": {
+      "value": 5,
+      "unit_ucum": "V"
+     }
+    },
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "PGA bypassed, VIN = 5 V"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Differential input current, PGA bypassed, VIN = 5 V"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.input_impedance/differential-input-impedance-pga-enabled@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.input_impedance",
+    "name_in_datasheet": "Differential input impedance"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 1,
+     "unit_ucum": "GOhm",
+     "si_value": 1000000000,
+     "si_unit": "Ohm"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "PGA enabled"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Differential input impedance, PGA enabled"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.input_impedance/differential-input-impedance-pga-bypassed@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.input_impedance",
+    "name_in_datasheet": "Differential input impedance"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 40,
+     "unit_ucum": "MOhm",
+     "si_value": 40000000,
+     "si_unit": "Ohm"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "PGA bypassed"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Differential input impedance, PGA bypassed"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.resolution/resolution-adc1@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.resolution",
+    "name_in_datasheet": "Resolution"
+   },
+   "values": {
+    "min": {
+     "value": 32,
+     "unit_ucum": "bit",
+     "si_value": 32,
+     "si_unit": "bit"
+    },
+    "typ": null,
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "min": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": ""
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Resolution (ADC1)"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [
+    "Printed in the MIN column; resolution is given as a minimum of 32 bits."
+   ],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.output_data_rate/dr-data-rate-adc1@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.output_data_rate",
+    "symbol_in_datasheet": "DR",
+    "name_in_datasheet": "Data rate"
+   },
+   "values": {
+    "min": {
+     "value": 2.5,
+     "unit_ucum": "{S}/s",
+     "si_value": 2.5,
+     "si_unit": "1/s"
+    },
+    "typ": null,
+    "max": {
+     "value": 38400,
+     "unit_ucum": "{S}/s",
+     "si_value": 38400,
+     "si_unit": "1/s"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "min": "guaranteed",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": ""
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "DR, Data rate (ADC1)"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.inl/inl-integral-nonlinearity-adc1-gain-1-to-32-pga-bypassed@bae881",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.inl",
+    "symbol_in_datasheet": "INL",
+    "name_in_datasheet": "Integral nonlinearity"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 3,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.000003,
+     "si_unit": "1"
+    },
+    "max": {
+     "value": 12,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.000012,
+     "si_unit": "1"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {
+     "gain": {
+      "min": {
+       "value": 1,
+       "unit_ucum": "1"
+      },
+      "max": {
+       "value": 32,
+       "unit_ucum": "1"
+      }
+     }
+    },
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Gain = 1 to 32, PGA bypassed"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "INL, Integral nonlinearity (ADC1), gain = 1 to 32, PGA bypassed"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.offset_drift/offset-voltage-drift-chop-mode-on@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.offset_drift",
+    "name_in_datasheet": "Offset voltage drift"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 1,
+     "unit_ucum": "nV/Cel",
+     "si_value": 1e-9,
+     "si_unit": "V/K"
+    },
+    "max": {
+     "value": 5,
+     "unit_ucum": "nV/Cel",
+     "si_value": 5e-9,
+     "si_unit": "V/K"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Chop mode on"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Offset voltage drift, Chop mode on"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.gain_error/ge-gain-error-ta-25c-gain-1-to-32@ee2e34",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.gain_error",
+    "symbol_in_datasheet": "GE",
+    "name_in_datasheet": "Gain error"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 50,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.00005,
+     "si_unit": "1"
+    },
+    "max": {
+     "value": 300,
+     "unit_ucum": "[ppm]",
+     "si_value": 0.0003,
+     "si_unit": "1"
+    },
+    "symmetric": true,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {
+     "ambient_temperature": {
+      "value": 25,
+      "unit_ucum": "Cel"
+     },
+     "gain": {
+      "min": {
+       "value": 1,
+       "unit_ucum": "1"
+      },
+      "max": {
+       "value": 32,
+       "unit_ucum": "1"
+      }
+     }
+    },
+    "by_statistic_overrides": {},
+    "condition_text": "TA = 25°C, gain = 1 to 32"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "GE, Gain error, TA = 25C, gain = 1 to 32"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.gain_drift/gain-drift-gain-1-to-32-and-pga-bypassed@bae881",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.gain_drift",
+    "name_in_datasheet": "Gain drift"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 0.5,
+     "unit_ucum": "[ppm]/Cel",
+     "si_value": 5e-7,
+     "si_unit": "1/K"
+    },
+    "max": {
+     "value": 4,
+     "unit_ucum": "[ppm]/Cel",
+     "si_value": 0.000004,
+     "si_unit": "1/K"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {
+     "gain": {
+      "min": {
+       "value": 1,
+       "unit_ucum": "1"
+      },
+      "max": {
+       "value": 32,
+       "unit_ucum": "1"
+      }
+     }
+    },
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Gain = 1 to 32, and PGA bypassed"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "Gain drift, gain = 1 to 32, and PGA bypassed"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.cmrr/cmrr-fin-60-hz-data-rate-20-sps@9acbab",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.cmrr",
+    "symbol_in_datasheet": "CMRR",
+    "name_in_datasheet": "Common-mode rejection ratio"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 130,
+     "unit_ucum": "dB",
+     "si_value": 130,
+     "si_unit": "dB"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {
+     "input_frequency": {
+      "value": 60,
+      "unit_ucum": "Hz"
+     },
+     "output_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "fIN = 60 Hz, data rate = 20 SPS"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "CMRR, fIN = 60 Hz, data rate = 20 SPS"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.cmrr/cmrr-fin-60-hz-data-rate-400-sps@f755c3",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.cmrr",
+    "symbol_in_datasheet": "CMRR",
+    "name_in_datasheet": "Common-mode rejection ratio"
+   },
+   "values": {
+    "min": {
+     "value": 100,
+     "unit_ucum": "dB",
+     "si_value": 100,
+     "si_unit": "dB"
+    },
+    "typ": {
+     "value": 120,
+     "unit_ucum": "dB",
+     "si_value": 120,
+     "si_unit": "dB"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "min": "guaranteed",
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {
+     "input_frequency": {
+      "value": 60,
+      "unit_ucum": "Hz"
+     },
+     "output_data_rate": {
+      "value": 400,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "fIN = 60 Hz, data rate = 400 SPS"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "CMRR, fIN = 60 Hz, data rate = 400 SPS"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.psrr/psrr-avdd-and-avss@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.psrr",
+    "symbol_in_datasheet": "PSRR",
+    "name_in_datasheet": "Power-supply rejection ratio"
+   },
+   "values": {
+    "min": {
+     "value": 80,
+     "unit_ucum": "dB",
+     "si_value": 80,
+     "si_unit": "dB"
+    },
+    "typ": {
+     "value": 90,
+     "unit_ucum": "dB",
+     "si_value": 90,
+     "si_unit": "dB"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "min": "guaranteed",
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "AVDD and AVSS"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "PSRR, AVDD and AVSS"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.psrr/psrr-dvdd@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.psrr",
+    "symbol_in_datasheet": "PSRR",
+    "name_in_datasheet": "Power-supply rejection ratio"
+   },
+   "values": {
+    "min": {
+     "value": 80,
+     "unit_ucum": "dB",
+     "si_value": 80,
+     "si_unit": "dB"
+    },
+    "typ": {
+     "value": 120,
+     "unit_ucum": "dB",
+     "si_value": 120,
+     "si_unit": "dB"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "min": "guaranteed",
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "DVDD"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 7,
+    "printed_page": "7",
+    "table_id": "7.5 Electrical Characteristics",
+    "row_label": "PSRR, DVDD"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.supply_current/iavdd-iavss-analog-supply-current-ads1262-active-mode-voltage-referenc@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.supply_current",
+    "symbol_in_datasheet": "IAVDD, IAVSS",
+    "name_in_datasheet": "Analog supply current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 4,
+     "unit_ucum": "mA",
+     "si_value": 0.004,
+     "si_unit": "A"
+    },
+    "max": null,
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Active mode, voltage reference off"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 9,
+    "printed_page": "9",
+    "table_id": "7.5 Electrical Characteristics (continued)",
+    "row_label": "IAVDD, IAVSS, Analog supply current, ADS1262, active mode, voltage reference off"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.supply_current/iavdd-iavss-analog-supply-current-ads1262-active-mode-voltage-referenc-2@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.supply_current",
+    "symbol_in_datasheet": "IAVDD, IAVSS",
+    "name_in_datasheet": "Analog supply current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 4.2,
+     "unit_ucum": "mA",
+     "si_value": 0.0042,
+     "si_unit": "A"
+    },
+    "max": {
+     "value": 6.5,
+     "unit_ucum": "mA",
+     "si_value": 0.0065,
+     "si_unit": "A"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Active mode, voltage reference on"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 9,
+    "printed_page": "9",
+    "table_id": "7.5 Electrical Characteristics (continued)",
+    "row_label": "IAVDD, IAVSS, Analog supply current, ADS1262, active mode, voltage reference on"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.supply_current/iavdd-iavss-analog-supply-current-ads1262-power-down-mode@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.supply_current",
+    "symbol_in_datasheet": "IAVDD, IAVSS",
+    "name_in_datasheet": "Analog supply current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 2,
+     "unit_ucum": "uA",
+     "si_value": 0.000002,
+     "si_unit": "A"
+    },
+    "max": {
+     "value": 15,
+     "unit_ucum": "uA",
+     "si_value": 0.000015,
+     "si_unit": "A"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Power-down mode"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 9,
+    "printed_page": "9",
+    "table_id": "7.5 Electrical Characteristics (continued)",
+    "row_label": "IAVDD, IAVSS, Analog supply current, ADS1262, power-down mode"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/adc.supply_current/idvdd-digital-supply-current-ads1262-active-mode@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "adc.supply_current",
+    "symbol_in_datasheet": "IDVDD",
+    "name_in_datasheet": "Digital supply current"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 1,
+     "unit_ucum": "mA",
+     "si_value": 0.001,
+     "si_unit": "A"
+    },
+    "max": {
+     "value": 1.25,
+     "unit_ucum": "mA",
+     "si_value": 0.00125,
+     "si_unit": "A"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Active mode"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 9,
+    "printed_page": "9",
+    "table_id": "7.5 Electrical Characteristics (continued)",
+    "row_label": "IDVDD, Digital supply current, ADS1262, active mode"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/common.power_dissipation/pd-power-dissipation-ads1262-active-mode-voltage-reference-on@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "common.power_dissipation",
+    "symbol_in_datasheet": "PD",
+    "name_in_datasheet": "Power dissipation"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 24,
+     "unit_ucum": "mW",
+     "si_value": 0.024,
+     "si_unit": "W"
+    },
+    "max": {
+     "value": 37,
+     "unit_ucum": "mW",
+     "si_value": 0.037,
+     "si_unit": "W"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Active mode, voltage reference on"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 9,
+    "printed_page": "9",
+    "table_id": "7.5 Electrical Characteristics (continued)",
+    "row_label": "PD, Power dissipation, ADS1262, active mode, voltage reference on"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  },
+  {
+   "spec_id": "ti.ads1262/all/common.power_dissipation/pd-power-dissipation-power-down-mode@f66457",
+   "version": 1,
+   "state": "extracted",
+   "grade": null,
+   "parameter": {
+    "id": "common.power_dissipation",
+    "symbol_in_datasheet": "PD",
+    "name_in_datasheet": "Power dissipation"
+   },
+   "values": {
+    "min": null,
+    "typ": {
+     "value": 90,
+     "unit_ucum": "uW",
+     "si_value": 0.00009,
+     "si_unit": "W"
+    },
+    "max": {
+     "value": 240,
+     "unit_ucum": "uW",
+     "si_value": 0.00024,
+     "si_unit": "W"
+    },
+    "symmetric": false,
+    "limit_kind": {
+     "typ": "typical",
+     "max": "guaranteed"
+    }
+   },
+   "conditions": {
+    "table_defaults": {
+     "ambient_temperature": {
+      "min": {
+       "value": -40,
+       "unit_ucum": "Cel"
+      },
+      "max": {
+       "value": 125,
+       "unit_ucum": "Cel"
+      }
+     },
+     "avdd": {
+      "value": 5,
+      "unit_ucum": "V"
+     },
+     "avss": {
+      "value": 0,
+      "unit_ucum": "V"
+     },
+     "dvdd": {
+      "value": 3.3,
+      "unit_ucum": "V"
+     },
+     "reference_voltage": {
+      "value": 2.5,
+      "unit_ucum": "V"
+     },
+     "adc1_data_rate": {
+      "value": 20,
+      "unit_ucum": "{S}/s"
+     }
+    },
+    "row": {},
+    "by_statistic_overrides": {
+     "typ": {
+      "ambient_temperature": {
+       "value": 25,
+       "unit_ucum": "Cel"
+      }
+     }
+    },
+    "condition_text": "Power-down mode"
+   },
+   "citation": {
+    "source_id": "ti-sbas661c",
+    "sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695",
+    "pdf_page": 9,
+    "printed_page": "9",
+    "table_id": "7.5 Electrical Characteristics (continued)",
+    "row_label": "PD, Power dissipation, power-down mode"
+   },
+   "provenance": {
+    "extracted_by": {
+     "operator_id": "op-chouswei-local",
+     "credential": "local-claude-code",
+     "run_id": "run-dlB-20261212-cf094816fe",
+     "agent_attestation": {
+      "operator_id": "op-chouswei-local",
+      "agent_label": "claude-code",
+      "model_family": "claude",
+      "model_id": "claude-sonnet-5-5",
+      "client_version": "claude-code (Claude Agent SDK)",
+      "run_id": "run-dlB-20261212-cf094816fe",
+      "accessed_pdf_sha256": "ec660374395d9cde34485a9ccf33f3b643fbb14a2f672662236bfcbc2d9d1695"
+     }
+    }
+   },
+   "notes": [],
+   "supersedes": null
+  }
+ ]
+}
