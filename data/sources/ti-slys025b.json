@@ -1,0 +1,20 @@
+{
+ "document_id": "ti-slys025b",
+ "url": "https://www.ti.com/lit/ds/symlink/ina238.pdf",
+ "manufacturer": "Texas Instruments",
+ "title": "INA238 85-V, 16-bit, high-precision power monitor with I2C interface datasheet",
+ "document_type": "datasheet",
+ "revision": "SLYS025B (as printed)",
+ "doc_date": "May 2025",
+ "sha256": "66d47e5eec628369772c7a545c32420c2a0e31225efce08f9fd82aa37640f61d",
+ "byte_size": 2085121,
+ "page_count": 46,
+ "retrieved_at": "2026-12-13",
+ "attestations": [
+  {
+   "operator_id": "op-chouswei-local",
+   "at": "2026-12-13T00:19:32.407Z"
+  }
+ ],
+ "authoritative": false
+}
