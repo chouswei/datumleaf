@@ -1,144 +1,137 @@
-# Datumleaf backend on MemNet (design proposal)
+# Datumleaf backend on MemNet (design)
 
-Status: **design only**. Nothing here is built, deployed or configured. Date: 2026-12-13 (Asia/Taipei).
-Owner ask (2026-12-13 08:08, card pt8u): "use memnet as the engine of platform like the atelier".
-This replaces the Cloudflare D1 live store planned in the scope document (rev 3, sections 8.4, 10.3, 10.5). The scope file is not in this repo; the paths below are on the keeper's box.
+Status: **design, with a local spike**. Nothing is built or deployed. Updated 2026-12-13 after the owner's decision (t14u, 10:21 Taipei): "Use the memnet service as the engine, each part a session." This replaces the Cloudflare D1 live store of SCOPE rev 3 (sections 8.4, 10.3, 10.5; the scope file is on the keeper's box, not in this repo).
 
-Labels: **[read]** means I read it in the cited file (list at the end). **[guess]** means my judgement or an estimate that nobody has measured. A `GATE` is a test that must pass before the step after it.
+Labels: **[read]** = read in a cited file. **[measured]** = printed by the spike (section 8). **[guess]** = my judgement, not measured.
 
 ## 1. The design in five lines
 
-1. Public face: the Datumleaf MCP over streamable HTTP with operator keys or sign-in (the mechanism is the v0.2 identity PR, not decided here). MemNet is never on a public face.
-2. Datumleaf service: the existing `src/core` validator, promotion engine and hash chain, running as one service. It is the only client of MemNet.
-3. MemNet: a private engine holding the live graph of parts, records, sources and audit events, reached only through MemNet's product gateway on loopback or Tailscale.
-4. Git stays the published copy and the rebuild source: a nightly pull request to a `snapshot` branch. `main` is never written by a bot.
-5. D1 is dropped from the plan. The store sits behind an interface, so a different store could be swapped in if MemNet fails its gates.
+1. MemNet is the live engine. **One MemNet session per part**, plus one small **catalog session** for the shared things (part index, sources).
+2. A Datumleaf service sits in front: it validates, runs the promotion engine, signs and chains events, and is the only MemNet client. MemNet is never public.
+3. Every write is first appended to a **journal** (same format as `audit.jsonl`), then applied to the part's session. The journal and git are the truth; a session is a fast copy that may vanish.
+4. A missing or expired session is rebuilt from the git snapshot plus the journal tail (section 6). Nothing is lost when a session is lost.
+5. D1 is dropped. Git stays the published copy: a nightly PR to the `snapshot` branch, never to `main`.
 
-## 2. What "like Atelier" really means (read this first)
+## 2. Facts that shape the design
 
-- **Atelier does not run on MemNet today.** Its authoritative store is SQLite inside the account server. "Atelier on MemNet as the one graph store" is a design that was merged as documents (atelier PRs #33 and #34; owner ruling 2026-11-10). Its cutover is held on MemNet gates for atomic batches, durability, authorisation and capacity. [read: atelier `docs/memnet-single-store/design.md` sections 1, 4, 10]
-- What Datumleaf can copy is Atelier's **shape**: an adapter inside a product server that talks to MemNet only through the product gateway, on loopback or the tailnet. [read: same file, section 5; MemNet `docs/operations/product-gateway-contract.md`]
-- SysMLEdge already works this way: a public streamable-HTTP face in front, MemNet's TCP serve behind it on the Pi. "MemNet is never exposed on a public face" is a hard rule there, and the MemNet docs say "no unauthenticated MemNet MCP on the public internet". [read: SysMLEdge `README.md`; MemNet `docs/operations/memnet-lan-mcp-front.md`; skill `sysmledge`, Face rule]
-- **MemNet says it is working memory, not a corpus or a database.** Sessions have a time to live (default 60 minutes), a row cap (default 5,000 rows, nodes and edges together) and a byte cap. A refused write at the cap is hard, nothing is evicted. [read: MemNet `README.md`; `docs/cap-contract.md`] Atelier's project-memory design says a durable hosted graph is "not an engine feature today". [read: atelier `docs/project-memory/design.md`, section 2.1] Datumleaf is a long-lived public dataset, so it sits on the edge of what MemNet is for. That is the main risk (section 9), and it is why git remains the rebuild source.
+- **Atelier runs on SQLite in production.** MemNet is its design target only; its cutover is gated on MN-DURABLE, MN-ATOMIC, MN-AUTHZ, MN-GQL-READ and MN-CAPACITY (per the Atelier Keeper, 2026-12-13). [read: atelier `docs/memnet-single-store/design.md`] Datumleaf copies Atelier's shape (service, then the MemNet product gateway on loopback or tailnet, then MemNet), not a running system. This spike is evidence for Datumleaf, not a substitute for those gates.
+- **TTL, verified.** The default session TTL is **60 minutes** (`config.py` `default_ttl_minutes`, `MEMNET_SESSION_TTL_MINUTES`, memnet-llm 0.21.4). It slides on every access, and the allowed range is 1 to 1440 minutes (`session.py` `_slide_expiry`, `bad_ttl`). [read] In the spike, sessions opened without `--ttl` listed 59 minutes left seconds later. An idle part is gone within 24 hours at most.
+- **Session ids are minted** by MemNet as `mn_` plus 8 hex digits; the caller cannot choose one (`session.py`). [read] So the "stable id" is the **part id** (`ti.ref50`, manufacturer slug plus family slug, as today) and the service keeps a registry `part id -> current session id`. Clients never see session ids. If you want true caller-chosen ids, that is a MemNet change to ask its owner for.
+- **MemNet is working memory, not a database.** Durability is by snapshot (section 8 shows what survives a crash). The MemNet docs say "never one session per part or requirement" for Model Snap, so this use is outside its stated doctrine. [read: `docs/cap-contract.md`]
+- MemNet has **no identity and no revision field**. Its ACL is off by default and session tokens are not shipped. [read: `docs/extras/memnet-security-multi-agent.md`] All authorisation, and the ifRev check, live in the service.
+- MemNet is MIT, with GraphGlot (Apache-2.0) as a dependency, reached over a gateway, not linked. No conflict seen; it stays on the lawyer list. [read: `LICENSE`, `NOTICE`]
 
 ## 3. Architecture
 
 ```text
-  agents / humans (anywhere)
-          |  HTTPS, MCP streamable HTTP, sign-in or operator key
-          v
-  +-------------------------+   PUBLIC FACE (Datumleaf MCP)
-  | read tools: open, rate-limited     write tools: operator key
-  +-------------------------+
-          |  in-process calls
-          v
-  +-------------------------+   DATUMLEAF SERVICE (Node, src/core reused)
-  | validate -> promotion engine -> hash-chained audit event
-  | quotas, independence rules, operator identity, journal file
-  +-------------------------+
-          |  one product credential, loopback or Tailscale only
-          v
-  +-------------------------+   MEMNET PRODUCT GATEWAY (private)
-  |  memnet serve: one dedicated instance, live persist + checkpoints
-  +-------------------------+
-          ^
-          |  nightly export (data files + audit log) -> PR to branch `snapshot`
-       git repo chouswei/datumleaf (public)  <- also the rebuild source
+ agents / humans --HTTPS, MCP, operator keys--> PUBLIC FACE (Datumleaf MCP)
+                                                     |
+                                           DATUMLEAF SERVICE (Node, src/core)
+                   validate -> promotion -> sign + chain -> JOURNAL (fsync) -> MemNet
+                   registry: part id -> session id        git checkout of `snapshot`
+                                                     |  one product credential
+                                    MEMNET PRODUCT GATEWAY (private: loopback / Tailscale)
+                           memnet serve:  [part session x N]  [catalog session x 1]
+  nightly: export -> PR to branch `snapshot` (git = published copy and rebuild source)
 ```
 
-Why the service sits in the middle [read: gateway contract]: the gateway forwards only `args` and `stdin`, refuses `serve` and `admin` commands, and checks one bearer secret per product, stored as a SHA-256 digest. MemNet has no notion of a Datumleaf user. Its identity field is an optional `--agent` label for attribution only, and the fuller session ACL is off by default and its session-token part is not shipped. [read: MemNet `docs/extras/memnet-security-multi-agent.md`; `AGENTS.md` policy 5] So **all authorisation (roles, quotas, independence) must live in the service.**
+The gateway forwards only `args` and `stdin`, refuses `serve` and `admin`, and checks one bearer secret per product. [read: `docs/operations/product-gateway-contract.md`] No contributor string is ever pasted into GQL: the service builds statements from validated records only. [guess]
 
-## 4. How the data maps onto MemNet [guess unless marked]
+## 4. What lives in which session
 
-MemNet holds nodes with a label and properties, plus typed edges, written with GQL `mutate` and read with `pin_map`, `find` and `typed_walk`. [read: MemNet `README.md`] Flags use the strings `yes`/`no`, because Atelier's design records that boolean values are not evidenced in MemNet. [read: atelier design section 3]
-
-| Datumleaf thing | MemNet form |
+| Session | Contents |
 |---|---|
-| Part (`ti.ref50`) | node `Part` {part_id, manufacturer, family, category, coverage}; `Orderable` nodes {mpn, grade} linked to it |
-| Parameter (vocabulary) | node `Param` {id, domain, dimension}, loaded from `vocab/parameters.json` |
-| Source datasheet | node `Source` {document_id, sha256, revision, page_count, authoritative}; metadata only, never the PDF |
-| Record version | node `RecordVersion` {spec_id, version, state, disputed, SI and original min/typ/max, unit, limit kinds, conditions as one JSON text, quote}. One node per version; edges `OF_PART`, `FOR_PARAM`, `CITES` (properties pdf_page, table_id, row_label) and `SUPERSEDES` |
-| Audit event | node `Event` {seq, ts, type, hash, prev_hash, payload as JSON text}; edges `ON` (to the record version) and `BY` (to the operator). The hash chain is the one in `src/core/history.ts`, unchanged |
-| Chain head | one node `Head` {seq, hash}. Every write compares the expected `seq` and then bumps it, the same guard Atelier uses on its counter [read: atelier design section 4] |
-| Operator | node `Operator` {operator_id, key_fingerprint_hash, trust}; trust itself stays in `config/trust.json` in git (human-owned, changed by PR), read by the service at start |
-| Disputed overlay | node `Dispute` {state open or closed, reason} with `TARGETS`; the `disputed` property on the record version is rewritten in the same batch, as Atelier does for its derived task state. It stays an overlay, never a state |
-| Promotion state | stored on `RecordVersion.state`; computed by the engine in `src/core/promotion.ts`, never by MemNet. A `check` or `verify` is one batch: the `Event`, the state change and the `Head` bump, all or nothing [read: cap-contract, "a refused write is all-or-nothing"] |
-| Operator identity and independence | checked in the service before any write. MemNet only ever sees the service |
+| **Part session** (one per part, about 90 to 170 rows today) | `PART` node; one `REC` node per record version (flat fields: spec_id, version, state, disputed yes/no, param_id, grade, SI min/typ/max, unit, sha256, pdf_page, plus the full record as base64 text); one `EVT` node per audit event of that part (seq, type, ts, key_id, hash, prev_hash, the full signed event as base64); one `HEAD` {part_id, n_events, last_seq, last_hash}. Disputes and resolves are `EVT` nodes; the overlay is the `disputed` field, rewritten in the same batch. |
+| **Catalog session** (one) | `PART` index rows (id, manufacturer, family, category, coverage, grades), `SRC` rows (document_id, sha256, revision, page count, attestations). Sources are shared by many parts and promotion needs their hash consensus, so they cannot live in one part. [guess; not spiked] |
+| **Not in MemNet** | vocabulary, units, policy, trust and operator keys: they are files in git, loaded by the service at start. |
 
-Sessions: start with **one MemNet session** for the whole dataset. A record costs roughly three rows (node plus edges) and its events about two more. Main today has 20 parts, 146 records and 171 events, about 1,000 rows by my count. The 20-part slice should land near 4,000 rows. That is under the default cap of 5,000, but a few hundred parts would not be. So the instance needs a higher `MEMNET_MAX_ROWS` and byte cap set before the session is opened [read: cap-contract], and we must test at 100,000 rows and above. Live persist skips sessions over 20,000 rows, so large sessions rely on checkpoints. [read: MemNet `README.md`, Durability] If one session cannot hold the load, shard by manufacturer. Cross-session edges are not followed by `pin_map`, so the service would then answer cross-manufacturer queries itself.
+Is the catalog needed? **Yes, but it is tiny.** Without it `resolve_part` and `search_by_spec` would have to open every part session. Even with it, a numeric range search across all parts is not something MemNet does, so the service keeps a derived read index in memory, rebuilt from the sessions at start. It is a cache, not a store. [guess]
 
-Reads: `get_specs`, `cite`, `get_history` and `compare_parts` map to `find` plus a bounded neighbourhood. `search_by_spec` (a numeric range over many parts) is the awkward one, because MemNet has no search or range tool. [read: MemNet `README.md`, Known limits] I expect the service to keep a derived read index in memory, rebuilt from the graph at start. It is a cache, not a second store.
+No edges inside a part session: everything in the session belongs to the part, and `EVT` finds its record by `spec_id`. This is deliberate. MemNet cannot create a node and an edge to it in one batch (a `MATCH` cannot see nodes created earlier in the same batch). [read: `docs/LLM-GUIDE.md`] Edges would need a second batch, which is not atomic with the first. The spike's torn restore (section 8) shows the cost.
 
-## 5. Write path and durability
+## 5. Tools, chain, concurrency
 
-Each accepted write: validate with `src/core` -> run the promotion engine -> append the event to a **journal file** on the service's disk and fsync it -> one `mutate` batch to MemNet -> reply. The journal is the same `audit.jsonl` format. It is not a second copy of the truth, it is the log itself: state is a function of the events (`replay`), and MemNet holds that function's result for fast reads. After a crash, the service replays the journal tail into the graph, keyed on `seq` and the idempotency key, so it is safe to repeat.
+| MCP tool | Sessions touched |
+|---|---|
+| `get_specs`, `cite`, `get_history`, `explain_discrepancy` | the one part session |
+| `compare_parts` | the 2 to 5 part sessions named |
+| `resolve_part`, `get_source` | catalog |
+| `search_by_spec` | the service's read index (fan-out to every part is too many calls) |
+| `list_parameters` | none (vocabulary in git) |
+| `add_part` | create the part session and registry entry, add a row to the catalog |
+| `add_source`, source `dispute` | catalog |
+| `edit_spec`, `check_record`, `verify_record`, `dispute`, `revert_edit`, `resolve_dispute` | the part session; the catalog is read for source consensus |
 
-Why add a journal: MemNet saves sessions by snapshot, not on every write. Live persist waits about 99 times a save's duration between saves of one busy session, and a checkpoint is manual or hourly. [read: MemNet `README.md`; `docs/operations/live-persist.md`; `docs/operations/backup.md`] Without a journal, an acknowledged write could be lost in a crash, and a public audit log must not lose events. [guess: a decision for the owner, see D2]
+**The audit chain is global, one `audit.jsonl`.** One `seq`, one `prev_hash`, ed25519 signatures that bind seq and prev_hash (`docs/DESIGN.md` section 13), so replay and CI in git keep working unchanged. A part session holds copies of its own events with their hash and signature, so a part can check each event on its own, but chain continuity needs the global log, because an event's predecessor may belong to another part. A per-part chain is not added: it would not replace the global one and would duplicate it. Each part's `HEAD` records the last global seq it applied.
 
-Expiry: sessions expire from RAM after their time to live but stay on disk if `MEMNET_SAVE_ON_EXPIRE` and an expire directory are set, and `session_load` brings them back. [read: MemNet `README.md`, Configuration] The service must handle `session_expired` by reloading, and never log a session id (a session id is a capability). [read: cap-contract] Whether there is a "no expiry" setting is **not verified**.
+**A write**: take the part lock, allocate the next global seq and `prev_hash` in the service, sign, append the event to the journal and fsync, then one MemNet batch to the part session: create the `EVT` and `REC` nodes and set `HEAD`, guarded by `MATCH (h:HEAD {last_seq: <expected>}) SET ...`. The expected value is the **part's ifRev**. MemNet has no ifRev itself; this is it. A stale value makes the whole batch fail and nothing is written [measured]. Writes to different parts only share the seq allocator, which is in memory. The service is a single process, so the lock does most of the work and the guard is the second line (retries, a second process). Whose key signs in a hosted service is an open point of PR #8, which assumes the server holds the key file; not decided here.
 
-## 6. The git snapshot
+## 6. Reload on miss (the explicit path)
 
-- Still a **nightly pull request to a `snapshot` branch**, never to `main`, using the same data layout as today (`data/parts`, `data/sources`, `data/history/audit.jsonl`). The PR carries per-operator attribution in commit trailers.
-- It is the **public offline copy** (CC0) and the **rebuild source**: `datumleaf rebuild --from <ref>` replays `audit.jsonl` into a fresh MemNet session. A community member can do the same on their own machine with `pip install memnet-llm` (MIT). [guess: the command does not exist yet]
-- It is also a **check**: CI replays the exported events and compares the result to the exported data. The check already exists in v0.1.
-- Cadence is nightly, so git alone loses up to a day. The journal (section 5) and hourly checkpoints with an off-box backup close that gap. [read: `docs/operations/backup.md` uses restic to an R2 bucket; whether to use R2 is an owner call]
-- Takedown: git history cannot be purged easily. That is unchanged from rev 3 and stays a lawyer item. In MemNet, a `hide` marker on a node is easy, a purge is an operation on the graph and the snapshot branch together. [guess]
+1. A request for part P looks up P in the registry. No entry, or a MemNet error `session_not_found` or `session_expired`, means a miss.
+2. Under the part lock (so two requests never rebuild twice):
+   a. If MemNet says `snap_available` (save-on-expire wrote a file), run `session load --session <sid>`: same id, same rows [measured].
+   b. Otherwise rebuild: read P's file and events from the local checkout of the latest `snapshot` branch, open a new session, load the nodes in one batch, then **replay the journal for P with seq above the snapshot's last seq for P**. Record the new session id in the registry.
+3. Check `HEAD.last_seq` equals the last journal seq for P. If not, refuse with a retry error. Never serve a half-built part.
+4. Retry the original request once.
 
-## 7. What happens to D1
+At startup the registry is empty: sessions are rebuilt lazily on first use, or eagerly for a hot list. If MemNet is down or restarted, every part takes this path, which is the same as a cold start. [guess] Rebuilding a part takes well under a second [measured].
 
-Dropped as the live store. It was never built. Cloudflare may still serve **static** public snapshot JSON from R2 or Pages as a read-only mirror, with no write path and no secrets [guess, optional]. The store is put behind a small interface (`StorePort`) with the git store and the MemNet store as two implementations running one shared test suite. D1 could be a third if MemNet fails its gates. That refactor is a later PR, after the v0.2 PRs land. This PR does not touch `src/` or `data/`.
+## 7. Git, D1, hosting
 
-## 8. Where it runs (named, not deployed)
+- **Git snapshot**: still a nightly PR to `snapshot`, same layout as today, with per-operator attribution in trailers. It is the public CC0 copy and the rebuild source (`datumleaf rebuild`, which does not exist yet). CI replays the exported events against the exported data, which it already does.
+- **D1**: dropped. Nothing was built on it. The service keeps its store behind a small interface (`StorePort`, a later PR) so the git store and the MemNet store run one test suite and another store could be added.
+- **Hosting (named, not deployed)**: **A** droplet loopback, **B** droplet plus Pi over Tailscale, **C** all on the Pi. Option A is my lean [guess]. Any option: a **dedicated** `memnet serve` for Datumleaf, gateway bound to loopback or `100.64.0.0/10`, one credential kept as a hash. Deploys, DNS, secrets and Tailscale ACLs go through Devicor on the owner's yes.
 
-| Option | For | Against |
-|---|---|---|
-| **A. Service and a dedicated MemNet on the existing InkMirage droplet, over loopback** [guess: my lean for v0.x] | one machine, no network hop, public TLS already there | shares RAM and disk with other products; the droplet's size is unknown to me |
-| **B. Service on the droplet, MemNet on the Pi (Rpi5Syson) over Tailscale** | isolates engine RAM; matches how Atelier and SysMLEdge reach their engines; the Pi has the memory cgroup enabled, so `MemoryMax` is enforced [read: the keeper's own notes of owner card t210s1226, 2026-12-08, not a repo file] | the face depends on the Pi and the tailnet being up; Pi power and SD or NVMe risk |
-| C. Both on the Pi | cheapest | public service on a home-class host |
+## 8. Spike results (throwaway MemNet 0.21.4 on this box, private socket, deleted afterwards)
 
-Rules for any option [read: gateway contract]: a **dedicated** `memnet serve` instance and state directory for Datumleaf, never sharing a backend or session store with Atelier, SysMLEdge or Endleaf; the gateway binds to loopback or a tailnet address (`100.64.0.0/10`), never `0.0.0.0`; one product credential, kept as a hash in the gateway config and as a secret in the service's environment. Deploys, DNS, secrets and the Tailscale ACL go through **Devicor on the owner's yes**. Nothing is created by this PR.
+Data: main at c80a60c, the 8 TI parts (260 records, 268 events), loaded as 8 part sessions through the MemNet CLI. Scripts: `docs/spike/`. Numbers are from this box, a few runs each.
+
+| Question | Result [measured] |
+|---|---|
+| Load time | **8.3 to 8.9 s** for all 8 parts (7 runs); 0.7 to 1.5 s per part through CLI calls |
+| Rows per session | **91 to 171** (1,064 in total, about 4 per record); 134 to 253 KB each, 1.6 MB in total. The default cap is 5,000 rows, so one part could grow about 30 times |
+| Memory | server 46 MB idle; the second batch of 8 parts added about 7.6 MB (**about 1 MB per part**); 50 empty sessions added about 0 |
+| ifRev guard | stale value: batch refused, nothing written. Correct value: applied. 3 writers with the same expected value: **exactly 1 won** (two runs) |
+| kill -9, default settings | **0 of 8 sessions survive** |
+| kill -9, `MEMNET_PERSIST=full`, 5 s after the writes | 8 of 8 back; **4 of 8 missing the last 5 acknowledged writes** |
+| kill -9, `MEMNET_PERSIST=full`, right after the writes | 8 of 8 back; **5 of 8 missing 5 writes**; one session restored **torn** (69 of 140 rows: nodes before the edge batch) |
+| kill -9 after a checkpoint plus 3 more writes | 8 of 8 restored to the checkpoint (1.58 MB); **all 8 lost the 3 later writes** |
+| Expiry, save-on-expire off (TTL 1 min, idle 80 s) | `session_not_found`. Rebuild from git data plus 10 journal events: **0.66 s** (0.14 s load, about 50 ms per event through the CLI), new session id |
+| Expiry, save-on-expire on | snapshot written; `session load` restored the same id and the same rows and head in **0.08 s**. It ran at the next access; MemNet has no background timer [read: cap-contract], so a crash before any access would save nothing [guess] |
+| Session count | with `MEMNET_MAX_SESSIONS=3`, a 4th open **succeeded** and the oldest-touched session was evicted to a snapshot file. `cap-contract.md` says a hard refusal. Set the limit well above the part count |
+| Writing values | a number like `2e-05` is a parse error: write plain decimals. JSON text is stored exactly but `find` and `pin_map` re-render it, so the full record is stored as base64 |
+
+What this means: MemNet's own persistence loses acknowledged writes in every mode, so **the journal is required, not optional**. With it, every loss above is repaired by replay. Without it, they are real data loss.
 
 ## 9. Risks
 
-1. **Purpose mismatch.** MemNet calls itself working memory. We would use it as a durable store. Mitigation: journal plus git rebuild, so a lost graph is a rebuild, not a loss. The same engine gaps hold Atelier's cutover, so the gate evidence can be shared. [read: atelier design section 10]
-2. **Atomic batches.** The Head guard needs conditional multi-statement writes. Atelier lists these as not yet proven in MemNet (`MN-ATOMIC`). With one writer process the exposure is small, but it must be tested, not assumed. [read: atelier design section 4]
-3. **Capacity.** Row cap 5,000 by default; live persist skips sessions over 20,000 rows. See section 4.
-4. **Single instance.** One session lives on one server, and joining servers is open work (MemNet issue #47). No high availability. [read: MemNet `README.md`, Known limits] A read-only fallback from the latest snapshot is the answer for outages. [guess]
-5. **Public abuse reaching the engine.** The service must cap GQL: the public never sends GQL; only the service builds statements, from validated records. No string from a contributor is ever concatenated into a query. [guess]
-6. **Licences.** MemNet is MIT; it depends on GraphGlot (Apache-2.0). [read: MemNet `LICENSE`, `NOTICE`] Datumleaf code (Apache-2.0) talks to it over a network gateway and does not link or bundle it. The CC0 data is exported as plain JSON and carries no MemNet code. I see no conflict; a lawyer should still confirm, and it stays in the lawyer list.
-7. **Version drift.** The gateway refuses a backend whose version differs from the pin (`gateway_backend_version_mismatch`). Upgrades follow MemNet's safe-upgrade guide. [read: gateway contract; `docs/operations/safe-upgrade.md`]
-8. **Two "memnet" names.** `memnet-lite` is a separate solo plugin, not this engine. Use `memnet-llm` only. [read: repo list description]
+1. **Purpose mismatch** (working memory used as a store): contained by the journal and git, which make any session disposable.
+2. **One part per session**: 1,000 parts means about 1,000 sessions, about 1 GB of RAM [extrapolated, not tested] and a raised `MEMNET_MAX_SESSIONS`. Idle parts leave RAM after their TTL, so the working set is smaller.
+3. **Single instance, no high availability**; an outage falls back to a read-only snapshot. [guess]
+4. **Gates** shared with Atelier (atomicity, durability, capacity, authorisation) are not closed by this spike; another job is running them.
+5. Spike limits: CLI latency, 8 parts, no catalog session, no network gateway, no load test.
 
-## 10. Open questions and decisions for the owner
+## 10. Open questions for the owner
 
-- **D1. Truth.** Is the MemNet graph the live truth with git as the published copy (my proposal, the same stance as SysMLEdge mode), or is git still the truth and MemNet only a fast index?
-- **D2. Journal.** Keep a journal file on the service disk (recommended), or rely on MemNet persist and checkpoints alone and accept losing the last seconds to minutes?
-- **D3. Hosting.** Option A, B or C in section 8, and whether a dedicated Datumleaf MemNet may be started on that host.
-- **D4. Gate before build.** Approve a **local spike** with a throwaway `memnet serve` (no deploy, no data leaves the box) that must show: the 20-part load; 100,000 rows; the atomic Head guard; kill and restore from checkpoint plus journal; rebuild from git. Pass or fail decides the rest.
-- **D5. D1 fate.** Drop (recommended) or keep as a named fallback behind `StorePort`.
-- **D6. Session shape.** One session first (recommended) or shard by manufacturer from the start.
-- **D7. Self-hosting.** Do we promise that anyone can run their own instance from the snapshot?
-- Unverified: a no-expiry session setting; whether MemNet range queries on numbers are usable at scale; droplet and Pi headroom; the exact GQL for every write above.
+- **Hosting**: droplet loopback (my lean), droplet plus Pi over Tailscale, or Pi only?
+- **D7, self-hosting**: do we promise anyone can run their own instance from the snapshot?
 
-## 11. Phased plan (agent-day figures are guesses)
+## 11. Phased plan (agent-days are guesses)
 
-| Phase | Work | Exit |
-|---|---|---|
-| 0 | This design PR; owner answers D1 to D7 | owner merge and answers |
-| 1 (about 2 days) | Local spike on the keeper's box, scripts only, throwaway MemNet; report numbers | the D4 checks pass, or we stop and take D5 |
-| 2 (about 3) | `StorePort` in `src/core`; `MemnetStore`; one conformance suite for both stores | suite green on both |
-| 3 (about 4) | Remote service: streamable HTTP, operator keys from v0.2, quotas, journal, rebuild command, read index | local end-to-end test |
-| 4 (about 2) | Snapshot publisher (nightly PR to `snapshot`) and the snapshot-vs-graph CI check | one dry run |
-| 5 | Hosting, secrets, DNS, Tailscale ACL, backups: Devicor, each on the owner's yes | live, read-only first |
-| 6 | Moderation tools, red-team, public launch | owner go |
+| Phase | Work |
+|---|---|
+| 1 (about 3) | `StorePort` in `src/core`; `MemnetStore`; journal; reload-on-miss; one test suite on both stores |
+| 2 (about 4) | Remote service: streamable HTTP, operator keys, quotas, read index, `rebuild` command |
+| 3 (about 2) | Nightly snapshot PR and the snapshot-versus-graph CI check |
+| 4 | Hosting, secrets, DNS, Tailscale ACL, backups: Devicor, each on the owner's yes |
+| 5 | Moderation tools, red-team, launch on the owner's go |
 
-Model: the SysML model now lives on the SysMLEdge desk (SysMLEdge mode). If this design is approved, the `Backend` parts and the `StorePort` interface are staged on the desk, not edited in `sysml/` here.
+The SysML model lives on the SysMLEdge desk; `Backend` and `StorePort` are staged there after approval, not edited in `sysml/`.
 
 ## Sources read
 
-- Datumleaf: `docs/DESIGN.md`, `config/*.json`, `data/history/audit.jsonl`, `data/parts/*` at main c242e0a; scope `/workspace/spec-dict-scope-20261212/SCOPE.md` sections 8.4, 10.3, 10.5.
-- MemNet (public, MIT): https://github.com/chouswei/MemNet at the clone head: `README.md`, `AGENTS.md`, `LICENSE`, `NOTICE`, `docs/cap-contract.md`, `docs/operations/product-gateway-contract.md`, `live-persist.md`, `backup.md`, `memnet-lan-mcp-front.md`, `tip-memnet-access-portal.md`, `docs/extras/memnet-security-multi-agent.md`.
-- Atelier (private repo chouswei/atelier): `README.md`, `docs/memnet-single-store/design.md`, `docs/project-memory/design.md`, `docs/tool-redesign/architecture.md`.
-- SysMLEdge (private repo chouswei/SysMLEdge): `README.md`; skill `sysmledge` (Face rule, source-of-truth modes).
-- Tool lists of the `user-atelier-local` and `user-memnet` connectors, read from their declarations only; no tool was called.
+- Datumleaf at main c80a60c: `docs/DESIGN.md` (sections 6, 7, 12, 13), `config/*.json`, `data/*`; scope `/workspace/spec-dict-scope-20261212/SCOPE.md` sections 8.4, 10.3, 10.5.
+- MemNet (public, MIT) https://github.com/chouswei/MemNet at `fcfdd16` (0.21.4): `README.md`, `AGENTS.md`, `LICENSE`, `NOTICE`, `docs/cap-contract.md`, `docs/LLM-GUIDE.md`, `docs/operations/{product-gateway-contract,live-persist,backup}.md`, `docs/extras/memnet-security-multi-agent.md`, `parts/common/memnet/memnet/{config,session,snapshot}.py`.
+- Atelier (private) chouswei/atelier: `docs/memnet-single-store/design.md`, `docs/project-memory/design.md`. SysMLEdge (private): `README.md`, skill `sysmledge` (face rule).
+- MCP tool lists of `user-atelier-local` and `user-memnet`, from their declarations; no tool was called.
