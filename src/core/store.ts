@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { PACKAGE_ROOT } from './schemas.js';
 import { parseAudit } from './history.js';
+import { buildRegistry, type OperatorRegistry, type OperatorsConfig } from './identity.js';
 import { UnitTable } from './units.js';
 import type { HistoryEvent, HostLists, ParamDef, PartFile, Policy, Source, Trust } from './types.js';
 
@@ -21,6 +22,9 @@ export interface Store {
   policy: Policy;
   trust: Trust;
   hosts: HostLists;
+  /** operator public keys and the legacy-unsigned cutoff (config/operators.json) */
+  operators: OperatorsConfig;
+  registry: OperatorRegistry;
   /** problems found while reading (unparseable JSON etc.) as one-line errors */
   loadErrors: { file: string; message: string }[];
 }
@@ -46,6 +50,11 @@ function listJson(dir: string): string[] {
   return out.sort();
 }
 
+/** The operator registry of a data root (config/operators.json, falling back to the bundled copy). */
+export function loadRegistry(root: string): OperatorRegistry {
+  return buildRegistry(cfg(root, 'config/operators.json') as OperatorsConfig);
+}
+
 export function loadStore(root: string): Store {
   const loadErrors: Store['loadErrors'] = [];
   const rel = (p: string) => path.relative(root, p).split(path.sep).join('/');
@@ -67,6 +76,7 @@ export function loadStore(root: string): Store {
     events = parsed.events;
     for (const m of parsed.errors) loadErrors.push({ file: 'data/history/audit.jsonl', message: m });
   }
+  const operators = cfg(root, 'config/operators.json') as OperatorsConfig;
   return {
     root,
     parts: load<PartFile>('data/parts'),
@@ -77,6 +87,8 @@ export function loadStore(root: string): Store {
     policy: cfg(root, 'config/policy.json'),
     trust: cfg(root, 'config/trust.json'),
     hosts: cfg(root, 'config/hosts.json'),
+    operators,
+    registry: buildRegistry(operators),
     loadErrors,
   };
 }

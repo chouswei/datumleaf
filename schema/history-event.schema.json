@@ -13,6 +13,8 @@
     "idempotency_key": { "type": "string", "maxLength": 120 },
     "payload": { "type": "object" },
     "prev_hash": { "$ref": "common.schema.json#/$defs/sha256" },
+    "key_id": { "$ref": "common.schema.json#/$defs/sha256", "description": "sha256 (hex) of the raw ed25519 public key that signed the event; absent only on legacy events (see config/operators.json legacy)" },
+    "signature": { "type": "string", "pattern": "^[A-Za-z0-9+/]{86}==$", "description": "base64 ed25519 signature over the canonical JSON of the event without hash and signature" },
     "hash": { "$ref": "common.schema.json#/$defs/sha256" }
   }
 }

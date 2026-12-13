@@ -1,9 +1,6 @@
-import { readFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import {
-  classifyHost, compareReading, conditionsHash, currentVersion, evaluateVerify, isMaintainer, isTrusted, validateCitation,
-  type AgentAttestation, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
+  classifyHost, compareReading, conditionsHash, credentialOf, currentVersion, evaluateVerify, isMaintainer, isTrusted, loadRegistry, loadSignerFile, validateCitation,
+  type AgentAttestation, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Signer, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
 } from '../core/index.js';
 import { applyPlan, reject, replayOf, writableBranch, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
 import { ToolError, type Json, type View, loadView } from './view.js';
@@ -18,34 +15,45 @@ export interface WriteCommon {
   dry_run?: boolean;
 }
 
-/** Operator id from DATUMLEAF_OPERATOR_ID or ~/.config/datumleaf/config.json ({"operator_id": "..."}). Self-declared. */
-export function configuredOperator(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string | undefined {
-  if (env.DATUMLEAF_OPERATOR_ID?.trim()) return env.DATUMLEAF_OPERATOR_ID.trim();
-  try {
-    const cfg = JSON.parse(readFileSync(path.join(home, '.config', 'datumleaf', 'config.json'), 'utf8'));
-    return typeof cfg.operator_id === 'string' && cfg.operator_id.trim() ? cfg.operator_id.trim() : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The local principal. The credential is derived from the self-declared operator, so one operator is one credential. */
-function principalOf(ctx: Ctx, c: WriteCommon, errors: string[]): Principal | undefined {
+/**
+ * The local principal. The operator is NOT self-declared: it is the owner of the signing key (config/operators.json).
+ * An agent_attestation that names a different operator is rejected. The credential is the key lineage (key:<key_id>).
+ */
+function principalOf(ctx: Ctx, c: WriteCommon, errors: string[]): { who: Principal; signer: Signer } | undefined {
   const att = c.agent_attestation;
   if (!c.declaration?.facts_only || !c.declaration?.no_distributor_data) errors.push('declaration.facts_only and declaration.no_distributor_data must both be true');
   if (att.run_id !== c.run_id) errors.push(`agent_attestation.run_id (${att.run_id}) must equal run_id (${c.run_id})`);
-  if (ctx.operatorId && att.operator_id !== ctx.operatorId) errors.push(`agent_attestation.operator_id (${att.operator_id}) differs from the configured operator (${ctx.operatorId}); operator ids are self-declared locally`);
   if (!/^[0-9a-f]{64}$/.test(att.accessed_pdf_sha256)) errors.push('agent_attestation.accessed_pdf_sha256 must be 64 lowercase hex characters');
   if (errors.length) return undefined;
-  const op = ctx.operatorId ?? att.operator_id;
-  return { operator_id: op, credential: `local:${op}`, run_id: c.run_id, agent_attestation: { ...att, operator_id: op } };
+  let signer: Signer;
+  try {
+    signer = loadSignerFile(ctx.keyFile);
+  } catch (e) {
+    errors.push((e as Error).message);
+    return undefined;
+  }
+  const key = loadRegistry(ctx.root).keys.get(signer.key_id);
+  if (!key) {
+    errors.push(`your signing key (${signer.key_id.slice(0, 12)}…) is not in config/operators.json; a maintainer must enroll its public key first`);
+    return undefined;
+  }
+  if (key.revoked_at !== undefined && Date.now() >= Date.parse(key.revoked_at)) {
+    errors.push(`your signing key was revoked at ${key.revoked_at}`);
+    return undefined;
+  }
+  if (att.operator_id !== key.operator_id) {
+    errors.push(`agent_attestation.operator_id (${att.operator_id}) differs from the operator of your signing key (${key.operator_id}); the operator id comes from the key, not from the call`);
+    return undefined;
+  }
+  return { who: { operator_id: key.operator_id, credential: credentialOf(key.key_id), run_id: c.run_id, agent_attestation: att }, signer };
 }
 
 /** Common write path: refuse on main, honour idempotency, build a plan, apply it. */
 export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build: (view: View, who: Principal) => Built): Envelope {
   const errors: string[] = [];
-  const who = principalOf(ctx, a, errors);
-  if (!who) return reject(errors);
+  const id = principalOf(ctx, a, errors);
+  if (!id) return reject(errors);
+  const { who, signer } = id;
   if (!a.dry_run) {
     const b = writableBranch(ctx.root);
     if ('error' in b) return reject([b.error]);
@@ -63,7 +71,7 @@ export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build
     throw e;
   }
   if ('reject' in built) return reject(built.reject, built.extra, built.warnings);
-  const env = applyPlan(ctx, view, built, { principal: who, idempotencyKey: a.idempotency_key, tool, dryRun: !!a.dry_run });
+  const env = applyPlan(ctx, view, built, { principal: who, signer, idempotencyKey: a.idempotency_key, tool, dryRun: !!a.dry_run });
   return env;
 }
 

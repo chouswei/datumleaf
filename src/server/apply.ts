@@ -3,14 +3,14 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import {
   AUDIT_PATH, appendEvent, canonicalJson, currentVersion, formatIssue, loadStore, nextEvent, stateView, validateStore, verifyChain,
-  type EventBody, type HistoryEvent, type Issue, type PartFile, type Principal, type Source, type State, type Store,
+  type EventBody, type HistoryEvent, type Issue, type PartFile, type Principal, type Signer, type Source, type State, type Store,
 } from '../core/index.js';
 import { ToolError, viewOf, type Json, type View } from './view.js';
 
 export interface Ctx {
   root: string;
-  /** operator from DATUMLEAF_OPERATOR_ID or the config file; undefined means "take it from the attestation" */
-  operatorId?: string;
+  /** private key file that signs every event this server writes (DATUMLEAF_KEY_FILE or ~/.config/datumleaf/operator.key) */
+  keyFile: string;
   /** original envelopes by operator|idempotency_key (a retry returns the original, with no second event) */
   cache: Map<string, Json>;
 }
@@ -126,13 +126,13 @@ export function replayOf(ctx: Ctx, view: View, operator: string, idemKey: string
  * Validate the plan in memory, write it, re-validate from disk, then commit. Any failure restores the working tree.
  * Nothing is pushed.
  */
-export function applyPlan(ctx: Ctx, view: View, plan: Plan, o: { principal: Principal; idempotencyKey: string; tool: string; dryRun: boolean }): Envelope {
+export function applyPlan(ctx: Ctx, view: View, plan: Plan, o: { principal: Principal; signer: Signer; idempotencyKey: string; tool: string; dryRun: boolean }): Envelope {
   const ts = new Date().toISOString();
   const bodies: EventBody[] = plan.events.map((e) => ({ ...e, principal: o.principal, ts, idempotency_key: o.idempotencyKey }));
 
   // 1. build the next store in memory
   let last: HistoryEvent | undefined = view.store.events[view.store.events.length - 1];
-  const newEvents = bodies.map((b) => (last = nextEvent(last, b)));
+  const newEvents = bodies.map((b) => (last = nextEvent(last, b, o.signer)));
   const parts = view.store.parts.map((p) => ({ file: p.file, data: structuredClone(p.data) }));
   for (const [file, data] of plan.parts ?? []) {
     const i = parts.findIndex((p) => p.file === file);
@@ -185,7 +185,7 @@ export function applyPlan(ctx: Ctx, view: View, plan: Plan, o: { principal: Prin
   // 4. apply: audit log through core (hash chain), then part and source files
   let stored: HistoryEvent[] = [];
   try {
-    stored = bodies.map((b) => appendEvent(ctx.root, b));
+    stored = bodies.map((b) => appendEvent(ctx.root, b, o.signer));
     for (const p of changedParts) writeJson(abs(p.file), p.data);
     for (const [file, data] of plan.sources ?? []) writeJson(abs(file), data);
     if (stored.some((e, i) => e.hash !== newEvents[i].hash)) throw new ToolError('internal: stored event hash differs from the planned one');
