@@ -1,5 +1,5 @@
 {
-  "_comment": "Granted by a maintainer after a track record. Operator ids are self-declared until the remote service binds them to a credential.",
+  "_comment": "Granted by a maintainer after a track record. Operator ids are proven by ed25519 signatures (config/operators.json); a role here applies to the operator of the signing key.",
   "maintainers": [],
   "trusted_operators": []
 }

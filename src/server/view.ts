@@ -14,7 +14,7 @@ export type Json = Record<string, any>;
 
 export function viewOf(store: Store): View {
   const sources = new Map(store.sources.map((s) => [s.data.document_id, s.data]));
-  const R = replay(store.events, { units: store.units, policy: store.policy, trust: store.trust, sources: [...sources.values()] });
+  const R = replay(store.events, { units: store.units, policy: store.policy, trust: store.trust, registry: store.registry, sources: [...sources.values()] });
   return { store, R, sources };
 }
 

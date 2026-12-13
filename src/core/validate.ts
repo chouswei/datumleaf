@@ -4,7 +4,7 @@ import path from 'node:path';
 import { canonicalJson, sha256Hex } from './canonical.js';
 import { classifyHost } from './hosts.js';
 import { verifyChain } from './history.js';
-import { currentVersion, replay, versionDisputed, versionState } from './promotion.js';
+import { RESOLUTION_KINDS, currentVersion, replay, versionDisputed, versionState } from './promotion.js';
 import { PACKAGE_ROOT, SCHEMA_DIR, schemaErrors } from './schemas.js';
 import { loadStore, type Store } from './store.js';
 import { DOMAIN_ENUM, parseSysmlEnums } from './sysml.js';
@@ -153,7 +153,9 @@ export function validateStore(store: Store, opts: ValidateOptions = {}): Issue[]
     for (const m of schemaErrors('event', e)) out.push({ severity: 'error', file: AUDIT, message: `event #${e?.seq}: schema: ${m}` });
   });
   for (const m of verifyChain(store.events)) out.push({ severity: 'error', file: AUDIT, message: m });
-  const R = replay(store.events, { units: store.units, policy: store.policy, trust: store.trust, sources: [...sources.values()] });
+  for (const m of store.registry.errors) out.push({ severity: 'error', file: 'config/operators.json', message: m });
+  for (const m of schemaErrors('operators', store.operators)) out.push({ severity: 'error', file: 'config/operators.json', message: `schema: ${m}` });
+  const R = replay(store.events, { units: store.units, policy: store.policy, trust: store.trust, registry: store.registry, sources: [...sources.values()] });
   for (const m of R.errors) out.push({ severity: 'error', file: AUDIT, message: m });
   for (const m of R.warnings) out.push({ severity: 'warning', file: AUDIT, message: m });
   for (const s of sources.values()) {
@@ -239,10 +241,13 @@ export function validateVocab(store: Store, opts: ValidateOptions = {}): Issue[]
     ['VerificationState', common.state.enum],
     ['LimitKind', common.limitKind.enum],
     ['Statistic', common.statistic.enum],
+    ['ResolutionKind', [...RESOLUTION_KINDS]],
   ];
   for (const [en, expect] of pairs) {
     const lits = enums.get(en) ?? [];
-    if (lits.join(',') !== expect.join(',')) out.push({ severity: 'error', file: sf, message: `enum def ${en} (${lits.join(',')}) differs from schema (${expect.join(',')})` });
+    // ResolutionKind reaches the SysML model through the desk (docs/sysml-delta-resolve-dispute.md); until then its absence is tolerated.
+    if (en === 'ResolutionKind' && !enums.has(en)) continue;
+    if (lits.join(',') !== expect.join(',')) out.push({ severity: 'error', file: sf, message: `enum def ${en} (${lits.join(',')}) differs from the schema/code vocabulary (${expect.join(',')})` });
   }
   return out;
 }

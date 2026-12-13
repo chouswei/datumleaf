@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { chain, evaluateVerify, replay, versionState, type Principal } from '../src/core/index.js';
-import { addSource, alice, bob, carol, checkBody, create, ctx, dave, edit, principal, rec0, record, run, verify } from './fixtures/factory.js';
+import { evaluateVerify, openItems, replay, versionState, type Principal } from '../src/core/index.js';
+import { addSource, alice, bob, carol, chain, checkBody, create, ctx, dave, edit, principal, rec0, record, run, verify } from './fixtures/factory.js';
 
 const attestTwice = [addSource(alice), addSource(bob)]; // hash consensus
 const resolve = (p: Principal, ref: number) => ({ type: 'resolve' as const, principal: p, payload: { ref, outcome: 'dismissed' } });
@@ -24,12 +24,14 @@ describe('promotion: extracted -> checked', () => {
     const sameRun = { ...bob, run_id: alice.run_id };
     expect(run([create(alice), checkBody(sameRun, rec0)]).state).toBe('extracted');
 
-    const sameCred = { ...bob, credential: alice.credential };
-    expect(run([create(alice), checkBody(sameCred, rec0)]).state).toBe('extracted');
+    // a second key of the author is the same operator: not independent (credential lineage differs, operator rule still bites)
+    const author2 = principal('alice#2');
+    expect(author2.operator_id).toBe('alice');
+    expect(run([create(alice), checkBody(author2, rec0)]).state).toBe('extracted');
   });
 
   it('does not count a second check by an operator that already checked', () => {
-    const r = run([create(alice), checkBody(bob, rec0), checkBody({ ...bob, credential: 'other', run_id: 'run-2' }, rec0)]);
+    const r = run([create(alice), checkBody(bob, rec0), checkBody(principal('bob#2', 'gpt', 'run-2'), rec0)]);
     expect(r.cur!.checks[1].counted).toBe(false);
     expect(r.cur!.checks[1].reasons).toContain('operator already checked this version');
   });
@@ -83,6 +85,16 @@ describe('promotion: extracted -> checked', () => {
     expectOverlay(run([create(alice), dispute(carol), checkBody(bob, rec0)]));
     const c = ctx({ maintainers: ['maint'] });
     expect(run([create(alice), dispute(carol), checkBody(bob, rec0), resolve(principal('maint'), 2)], c)).toMatchObject({ state: 'checked', disputed: false });
+  });
+
+  it('lists open items and drops each one a maintainer resolves, in audit order', () => {
+    const c = ctx({ maintainers: ['maint'] });
+    const base = [create(alice), dispute(carol), checkBody(bob, rec0, { mode: 'mismatch' })];
+    const open = (evs: any[]) => openItems(run(evs, c).cur!).map((i) => [i.audit_id, i.kind]);
+    expect(open(base)).toEqual([[2, 'dispute'], [3, 'dissenting_check']]);
+    expect(open([...base, resolve(principal('maint'), 2)])).toEqual([[3, 'dissenting_check']]);
+    expect(open([...base, resolve(principal('maint'), 2), resolve(principal('maint'), 3)])).toEqual([]);
+    expect(open([...base, resolve(carol, 2)])).toHaveLength(2); // a non-maintainer resolve changes nothing
   });
 });
 

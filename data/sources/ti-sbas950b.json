@@ -1,0 +1,20 @@
+{
+ "document_id": "ti-sbas950b",
+ "url": "https://www.ti.com/lit/ds/symlink/ads131m08.pdf",
+ "manufacturer": "Texas Instruments",
+ "title": "ADS131M08 8-channel, simultaneously-sampling, 24-bit, delta-sigma ADC datasheet",
+ "document_type": "datasheet",
+ "revision": "SBAS950B (as printed)",
+ "doc_date": "February 2021",
+ "sha256": "ce4fc7801d21b70154cad7a105b832065ae949a6bad8f90903a1e9f9fbebbbcd",
+ "byte_size": 4022821,
+ "page_count": 118,
+ "retrieved_at": "2026-12-13",
+ "attestations": [
+  {
+   "operator_id": "op-chouswei-local",
+   "at": "2026-12-13T00:19:32.403Z"
+  }
+ ],
+ "authoritative": false
+}

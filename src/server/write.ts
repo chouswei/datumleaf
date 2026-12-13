@@ -1,9 +1,6 @@
-import { readFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import {
-  classifyHost, compareReading, conditionsHash, currentVersion, evaluateVerify, isMaintainer, isTrusted, validateCitation,
-  type AgentAttestation, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
+  classifyHost, compareReading, conditionsHash, credentialOf, currentVersion, evaluateVerify, isMaintainer, isTrusted, loadRegistry, loadSignerFile, openItems, RESOLUTION_KINDS, stateView, validateCitation,
+  type AgentAttestation, type ResolutionKind, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Signer, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
 } from '../core/index.js';
 import { applyPlan, reject, replayOf, writableBranch, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
 import { ToolError, type Json, type View, loadView } from './view.js';
@@ -18,34 +15,45 @@ export interface WriteCommon {
   dry_run?: boolean;
 }
 
-/** Operator id from DATUMLEAF_OPERATOR_ID or ~/.config/datumleaf/config.json ({"operator_id": "..."}). Self-declared. */
-export function configuredOperator(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string | undefined {
-  if (env.DATUMLEAF_OPERATOR_ID?.trim()) return env.DATUMLEAF_OPERATOR_ID.trim();
-  try {
-    const cfg = JSON.parse(readFileSync(path.join(home, '.config', 'datumleaf', 'config.json'), 'utf8'));
-    return typeof cfg.operator_id === 'string' && cfg.operator_id.trim() ? cfg.operator_id.trim() : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The local principal. The credential is derived from the self-declared operator, so one operator is one credential. */
-function principalOf(ctx: Ctx, c: WriteCommon, errors: string[]): Principal | undefined {
+/**
+ * The local principal. The operator is NOT self-declared: it is the owner of the signing key (config/operators.json).
+ * An agent_attestation that names a different operator is rejected. The credential is the key lineage (key:<key_id>).
+ */
+function principalOf(ctx: Ctx, c: WriteCommon, errors: string[]): { who: Principal; signer: Signer } | undefined {
   const att = c.agent_attestation;
   if (!c.declaration?.facts_only || !c.declaration?.no_distributor_data) errors.push('declaration.facts_only and declaration.no_distributor_data must both be true');
   if (att.run_id !== c.run_id) errors.push(`agent_attestation.run_id (${att.run_id}) must equal run_id (${c.run_id})`);
-  if (ctx.operatorId && att.operator_id !== ctx.operatorId) errors.push(`agent_attestation.operator_id (${att.operator_id}) differs from the configured operator (${ctx.operatorId}); operator ids are self-declared locally`);
   if (!/^[0-9a-f]{64}$/.test(att.accessed_pdf_sha256)) errors.push('agent_attestation.accessed_pdf_sha256 must be 64 lowercase hex characters');
   if (errors.length) return undefined;
-  const op = ctx.operatorId ?? att.operator_id;
-  return { operator_id: op, credential: `local:${op}`, run_id: c.run_id, agent_attestation: { ...att, operator_id: op } };
+  let signer: Signer;
+  try {
+    signer = loadSignerFile(ctx.keyFile);
+  } catch (e) {
+    errors.push((e as Error).message);
+    return undefined;
+  }
+  const key = loadRegistry(ctx.root).keys.get(signer.key_id);
+  if (!key) {
+    errors.push(`your signing key (${signer.key_id.slice(0, 12)}…) is not in config/operators.json; a maintainer must enroll its public key first`);
+    return undefined;
+  }
+  if (key.revoked_at !== undefined && Date.now() >= Date.parse(key.revoked_at)) {
+    errors.push(`your signing key was revoked at ${key.revoked_at}`);
+    return undefined;
+  }
+  if (att.operator_id !== key.operator_id) {
+    errors.push(`agent_attestation.operator_id (${att.operator_id}) differs from the operator of your signing key (${key.operator_id}); the operator id comes from the key, not from the call`);
+    return undefined;
+  }
+  return { who: { operator_id: key.operator_id, credential: credentialOf(key.key_id), run_id: c.run_id, agent_attestation: att }, signer };
 }
 
 /** Common write path: refuse on main, honour idempotency, build a plan, apply it. */
 export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build: (view: View, who: Principal) => Built): Envelope {
   const errors: string[] = [];
-  const who = principalOf(ctx, a, errors);
-  if (!who) return reject(errors);
+  const id = principalOf(ctx, a, errors);
+  if (!id) return reject(errors);
+  const { who, signer } = id;
   if (!a.dry_run) {
     const b = writableBranch(ctx.root);
     if ('error' in b) return reject([b.error]);
@@ -63,7 +71,7 @@ export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build
     throw e;
   }
   if ('reject' in built) return reject(built.reject, built.extra, built.warnings);
-  const env = applyPlan(ctx, view, built, { principal: who, idempotencyKey: a.idempotency_key, tool, dryRun: !!a.dry_run });
+  const env = applyPlan(ctx, view, built, { principal: who, signer, idempotencyKey: a.idempotency_key, tool, dryRun: !!a.dry_run });
   return env;
 }
 
@@ -361,7 +369,7 @@ export const checkRecord = (ctx: Ctx, a: CheckRecordIn) => write(ctx, 'check_rec
   };
   const warnings: string[] = [];
   attWarn(who, a.citation.sha256, warnings);
-  const ctxReplay = { units, policy: v.store.policy, trust: v.store.trust, sources: [...v.sources.values()] };
+  const ctxReplay = { units, policy: v.store.policy, trust: v.store.trust, registry: v.store.registry, sources: [...v.sources.values()] };
   const differences = compareReading(ver, payload, ctxReplay);
   return {
     events: [{ type: 'check', payload }], specId: a.spec_id, warnings, summary: `${a.mode} ${a.spec_id} v${a.record_version}`,
@@ -382,7 +390,7 @@ export const verifyRecord = (ctx: Ctx, a: VerifyRecordIn) => write(ctx, 'verify_
   const cur = currentVersion(v.R, a.spec_id);
   if (!cur) return { reject: [`unknown spec_id ${a.spec_id}`] };
   if (cur.version !== a.record_version) return { reject: [`record_version ${a.record_version} is not current (current ${cur.version})`], extra: { current_version: cur.version } };
-  const ev = evaluateVerify(cur, who, { units: v.store.units, policy: v.store.policy, trust: v.store.trust, sources: [...v.sources.values()] }, v.R.attestors);
+  const ev = evaluateVerify(cur, who, { units: v.store.units, policy: v.store.policy, trust: v.store.trust, registry: v.store.registry, sources: [...v.sources.values()] }, v.R.attestors);
   const extra = { spec_id: a.spec_id, qualifying_checks: qualifying(cur), unmet: ev.unmet, ...(ev.path ? { path: ev.path } : {}) };
   if (cur.base === 'verified') return { events: [], specId: a.spec_id, summary: '', extra: { ...extra, status: 'already_verified' } } as Plan;
   if (!ev.ok) return { reject: [`verification conditions are unmet: ${ev.unmet.join('; ')}`], extra };
@@ -452,5 +460,35 @@ export const revertEdit = (ctx: Ctx, a: RevertIn) => write(ctx, 'revert_edit', a
   return {
     events: [{ type: 'revert', payload: { spec_id: a.spec_id, restore_version: a.record_version, reason: a.reason, ...(a.dispute_id ? { dispute_id: a.dispute_id } : {}), record: restored } }],
     parts: file, specId: a.spec_id, diff: diffRecords(old, rec), summary: `revert ${a.spec_id} to v${a.record_version} as v${rec.version}`, extra: { spec_id: a.spec_id, restored_from: a.record_version },
+  } as Plan;
+});
+
+// ---------- resolve_dispute ----------
+
+export { RESOLUTION_KINDS };
+export interface ResolveIn extends WriteCommon { spec_id: string; ref: number; resolution: ResolutionKind; reason: string }
+
+/** Maintainer only: appends a `resolve` event that closes one open dissenting check or dispute. It never edits the record or its evidence state. */
+export const resolveDispute = (ctx: Ctx, a: ResolveIn) => write(ctx, 'resolve_dispute', a, (v, who) => {
+  const fail = (code: string, msg: string, extra: Json = {}) => ({ reject: [msg], extra: { error_code: code, ...extra } });
+  if (!isMaintainer(v.store.trust, who.operator_id)) return fail('not_maintainer', `operator ${who.operator_id} is not a maintainer; only operators listed in maintainers[] of config/trust.json may resolve a dissent or dispute`);
+  const reason = (a.reason ?? '').trim();
+  if (!reason || reason.length > 500) return fail('bad_reason', 'reason is required and must be 1 to 500 characters');
+  if (!(RESOLUTION_KINDS as readonly string[]).includes(a.resolution)) return fail('bad_resolution', `resolution must be one of ${RESOLUTION_KINDS.join(', ')}`);
+  const cur = currentVersion(v.R, a.spec_id);
+  if (!cur) return fail('unknown_record', `unknown spec_id ${a.spec_id}`);
+  const open = openItems(cur);
+  const hit = open.find((i) => i.audit_id === a.ref);
+  if (!hit) {
+    const closed = cur.checks.some((c) => c.seq === a.ref && c.resolved) || cur.disputes.some((d) => d.seq === a.ref && d.resolved);
+    return closed
+      ? fail('already_resolved', `audit #${a.ref} on ${a.spec_id} is already resolved`, { open_items: open })
+      : fail('ref_not_open', `audit #${a.ref} is not an open dissenting check or dispute on the current version (v${cur.version}) of ${a.spec_id}`, { open_items: open });
+  }
+  const remaining = open.filter((i) => i.audit_id !== a.ref);
+  return {
+    events: [{ type: 'resolve', payload: { spec_id: a.spec_id, record_version: cur.version, ref: a.ref, outcome: a.resolution, reason, ref_kind: hit.kind } }],
+    specId: a.spec_id, summary: `resolve #${a.ref} on ${a.spec_id} (${a.resolution})`,
+    extra: { spec_id: a.spec_id, resolved_ref: a.ref, resolution: a.resolution, state_before: stateView(cur).state, overlay_lifted: remaining.length === 0, remaining_open: remaining },
   } as Plan;
 });

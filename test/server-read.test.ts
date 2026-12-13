@@ -14,10 +14,10 @@ afterEach(() => s.close());
 const pcbparts = (r: any) => r.related.pcbparts.map((x: any) => x.tool);
 
 describe('server surface', () => {
-  it('lists exactly the 9 read and 7 write tools', async () => {
+  it('lists exactly the 9 read and 8 write tools', async () => {
     const names = (await s.client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([...TOOL_NAMES].sort());
-    expect(names).toHaveLength(16);
+    expect(names).toHaveLength(17);
   });
 });
 

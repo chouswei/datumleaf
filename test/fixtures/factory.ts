@@ -2,21 +2,34 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  PACKAGE_ROOT, chain, conditionsHash, loadStore, replay, versionDisputed, versionState,
+  PACKAGE_ROOT, chain as coreChain, conditionsHash, loadStore, replay, versionDisputed, versionState,
   type EventBody, type HistoryEvent, type PartFile, type Principal, type ReplayContext, type Source, type SpecRecord, type Trust,
 } from '../../src/core/index.js';
+
+import { keyIdFor, nameOfKeyId, operatorEntries, operatorOf, signerFor, testRegistry } from './keys.js';
 
 export const SHA = 'a'.repeat(64);
 export const SHA2 = 'b'.repeat(64);
 const base = loadStore(PACKAGE_ROOT);
 
-export function principal(op: string, family = 'claude', run = `run-${op}`): Principal {
+/** `name` is a key name: "bob" or "bob#2" (a second key of operator bob). Operator and credential come from the key. */
+export function principal(name: string, family = 'claude', run = `run-${name}`): Principal {
+  const op = operatorOf(name);
   return {
     operator_id: op,
-    credential: `cred-${op}`,
+    credential: `key:${keyIdFor(name)}`,
     run_id: run,
-    agent_attestation: { operator_id: op, agent_label: `agent-${op}`, model_family: family, model_id: `${family}-test`, client_version: '0.0.0', run_id: run, accessed_pdf_sha256: SHA },
+    agent_attestation: { operator_id: op, agent_label: `agent-${name}`, model_family: family, model_id: `${family}-test`, client_version: '0.0.0', run_id: run, accessed_pdf_sha256: SHA },
   };
+}
+
+/** chain() that signs each event with the key its principal's credential names (all test keys are in testRegistry) */
+export function chain(bodies: EventBody[], start?: HistoryEvent): HistoryEvent[] {
+  return coreChain(bodies, start, (b) => {
+    const m = /^key:([0-9a-f]{64})$/.exec(b.principal.credential);
+    if (!m) throw new Error(`test principal without a key credential: ${b.principal.operator_id}`);
+    return signerFor(nameOfKeyId(m[1]));
+  });
 }
 
 export const alice = principal('alice');
@@ -25,7 +38,7 @@ export const carol = principal('carol', 'gemini');
 export const dave = principal('dave', 'claude');
 
 export function ctx(trust: Partial<Trust> = {}, sources: Pick<Source, 'sha256' | 'authoritative'>[] = []): ReplayContext {
-  return { units: base.units, policy: base.policy, trust: { maintainers: [], trusted_operators: [], ...trust }, sources };
+  return { units: base.units, policy: base.policy, trust: { maintainers: [], trusted_operators: [], ...trust }, registry: testRegistry(), sources };
 }
 
 export function source(over: Partial<Source> = {}): Source {
@@ -105,6 +118,7 @@ export function writeRepo(dir: string, o: { sources?: Source[]; part?: PartFile[
   const pt = o.part ?? part();
   w(`data/parts/${pt.manufacturer_slug}/${pt.id.split('.').slice(1).join('.')}.json`, { schema_version: '0.1', part: pt, records: o.records ?? [] } satisfies PartFile);
   w('data/history/audit.jsonl', (o.events ?? []).map((e) => JSON.stringify(e)).join('\n') + (o.events?.length ? '\n' : ''));
+  w('config/operators.json', { operators: operatorEntries() });
   if (o.trust) w('config/trust.json', { maintainers: [], trusted_operators: [], ...o.trust });
   return dir;
 }

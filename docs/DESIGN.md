@@ -12,7 +12,8 @@ schema/*.schema.json         JSON Schema 2020-12: common, spec-record, part-file
 vocab/parameters.json        controlled parameter vocabulary (ids <domain>.<name>)
 vocab/units.json             offline UCUM unit table (factor, offset, dimension)
 config/policy.json           promotion thresholds and limits (starting values, human-owned)
-config/trust.json            maintainers[] and trusted_operators[]
+config/trust.json            maintainers[] and trusted_operators[] (roles of operator ids)
+config/operators.json        operator ed25519 public keys, legacy-unsigned cutoff (section 13)
 config/hosts.json            distributor blocklist, manufacturer host allowlist
 data/parts/<mfr>/<part>.json one file per part
 data/sources/<id>.json       one file per exact datasheet file (metadata only)
@@ -71,7 +72,7 @@ A source file holds metadata only: `document_id, url, manufacturer, title, docum
 
 ## 6. Audit log and events
 
-`data/history/audit.jsonl`: one JSON object per line, never rewritten. Fields: `seq`, `ts`, `type`, `principal{operator_id, credential, run_id, agent_attestation?}`, `idempotency_key?`, `payload`, `prev_hash`, `hash`. `hash = sha256(canonicalJson(event without hash))` (sorted keys, no whitespace); the first event has `prev_hash` of 64 zeros. Helpers: `nextEvent`, `appendEvent`, `chain`, `verifyChain` in `src/core/history.ts`.
+`data/history/audit.jsonl`: one JSON object per line, never rewritten. Fields: `seq`, `ts`, `type`, `principal{operator_id, credential, run_id, agent_attestation?}`, `idempotency_key?`, `payload`, `prev_hash`, `key_id`, `signature`, `hash`. `signature` = ed25519 over `canonicalJson(event without hash and signature)` (so it binds seq, prev_hash, ts, type, principal, key_id and payload); `hash = sha256(canonicalJson(event without hash))`, so the hash covers the signature (section 13) (sorted keys, no whitespace); the first event has `prev_hash` of 64 zeros. Helpers: `nextEvent`, `appendEvent`, `chain`, `verifyChain` in `src/core/history.ts`.
 
 | type | payload | effect |
 |---|---|---|
@@ -83,7 +84,7 @@ A source file holds metadata only: `document_id, url, manufacturer, title, docum
 | `check` | `{spec_id, record_version, mode: "check"\|"mismatch", re_extracted{values, conditions, grade?}, citation{source_id, sha256, pdf_page, table_id, row_label}, note?}` | an independent re-reading; verdict recomputed by the engine |
 | `verify` | `{spec_id, record_version, justification?}` | `checked` -> `verified` when the rules hold; an event whose conditions are unmet is invalid |
 | `dispute` | `{target{spec_id, record_version?} or {source_id} or {part_id}, reason, evidence?}` | opens a dispute; a record dispute sets the `disputed` overlay on the record version |
-| `resolve` | `{ref: <seq of a check or dispute>, outcome, note?}` | maintainer only; closes a dissent or dispute |
+| `resolve` | `{ref: <seq of a dissenting check or dispute>, outcome, reason?, spec_id?, record_version?, ref_kind?}` | maintainer only (`maintainers[]` in `config/trust.json`; replay rejects anyone else); closes one dissent or dispute. `outcome` is the resolution kind: `dissent_withdrawn`, `dispute_rejected`, `dispute_upheld_value_corrected` or `other`. The `resolve_dispute` tool always writes `reason` (1 to 500 chars), `spec_id`, `record_version` and `ref_kind` (`dissenting_check` or `dispute`); older events may carry only `ref` and `outcome` |
 | `revert` | `{spec_id, restore_version, reason, record}` | maintainer, or trusted operator on their own edit; a NEW version with the restored content and restored evidence state; nothing is rewritten |
 
 Nothing is ever deleted. (A legal takedown purge is an owner decision outside this design.)
@@ -105,7 +106,7 @@ States: `extracted`, `checked`, `verified`. `disputed` is **not a state** but an
 
 `evaluateVerify` returns `{ok, path, unmet[]}`; the server uses it to answer `verify_record` with the unmet conditions. Trust changes are read from the current `config/trust.json`; revoking trust should be paired with a `dispute` or `revert`, because replay re-evaluates old `verify` events against the current file.
 
-**Trust boundary (important).** A local stdio server cannot authenticate operators. `operator_id` comes from local configuration or the agent's attestation and is **self-declared**; credential and run id are asserted by the client. The independence checks are therefore **advisory** until the remote service (v0.2) binds `operator_id` to a credential. The declared model family is always a claim. Treat `checked` and `verified` from a local server as evidence levels, not proof.
+**Trust boundary.** Since v0.2 `operator_id` and `credential` are not declared by the caller: they come from the ed25519 key that signed the event (section 13). The independence rules therefore run on verified identities. Still a claim: the model family and the run id (a label), and one human can hold several operators. Treat `checked` and `verified` as evidence levels with an enforced operator separation, not as proof of truth.
 
 ## 8. Thresholds and policy
 
@@ -121,7 +122,7 @@ Datumleaf stores what a datasheet **guarantees**, under which conditions, on whi
 
 ## 11. Not in v0.1
 
-Canary sets, reputation scores, rate limits, scheduled tallies, source `possibly_superseded` demotion, per-orderable state, remote service and authentication.
+Canary sets, reputation scores, rate limits, scheduled tallies, source `possibly_superseded` demotion, per-orderable state, remote service and hosted authentication (sign-in, OAuth).
 
 ## 12. MCP server (`src/server`)
 
@@ -129,8 +130,32 @@ Local stdio server (`datumleaf --data <dir>`), built on `@modelcontextprotocol/s
 
 **Read tools** (all take `min_state`, default `extracted`): `resolve_part`, `get_specs`, `compare_parts`, `search_by_spec`, `cite`, `list_parameters`, `get_source`, `explain_discrepancy`, `get_history`. Records carry `state`, the `disputed` overlay and `confidence` (independent checks, operator and model-family spread, source hash consensus). `no_source` shells answer "not covered". Differing conditions are flagged in comparisons, not hidden. A `related` block names pcbparts calls without making them.
 
-**Write tools**: `edit_spec`, `add_part`, `add_source`, `check_record`, `verify_record`, `dispute`, `revert_edit`. Every write carries `idempotency_key`, `agent_attestation`, `run_id` (equal to the attestation's) and `declaration` (`facts_only`, `no_distributor_data`, both true). The envelope is `{ok, record_version, effect, state_after, disputed, validation{errors,warnings}, diff, audit_id}`; a retry with the same key returns the original result and no second event. Nothing deletes: `revert_edit` (maintainer, or trusted operator on their own edit, per `config/trust.json`) restores an earlier version as a new one. A maintainer lifts an overlay with `npm run history:append` (no `resolve` tool).
+**Write tools**: `edit_spec`, `add_part`, `add_source`, `check_record`, `verify_record`, `dispute`, `revert_edit`, `resolve_dispute` (8 write tools; 17 tools in all). Every write carries `idempotency_key`, `agent_attestation`, `run_id` (equal to the attestation's) and `declaration` (`facts_only`, `no_distributor_data`, both true). The envelope is `{ok, record_version, effect, state_after, disputed, validation{errors,warnings}, diff, audit_id}`; a retry with the same key returns the original result and no second event. Nothing deletes: `revert_edit` (maintainer, or trusted operator on their own edit, per `config/trust.json`) restores an earlier version as a new one.
+
+**`resolve_dispute`** (`spec_id`, `ref`, `resolution`, `reason`, `dry_run?`) is maintainer only: the principal's operator must be in `maintainers[]` of `config/trust.json`, else the envelope has `error_code: "not_maintainer"` and nothing is written (replay enforces the same rule on the log). `ref` is the audit id of an open dissenting check or dispute on the record's current version; otherwise `ref_not_open` or `already_resolved` (with `open_items`). It appends one `resolve` event and leaves the evidence state alone: the envelope's `state_after` equals `state_before`, except that the engine's existing rule applies when the overlay lifts (an `extracted` version that already holds an independent matching check settles to `checked`, as `replay` always did). The overlay lifts only when no other open item remains; `remaining_open` lists the rest and `overlay_lifted` says which case it was. Dissent or disputes on sources and parts carry no record overlay and are not resolved by this tool.
 
 **Apply flow**: refuse on `main`/`master`/detached HEAD, build the next store in memory, validate (only new problems count), refuse if the touched files have uncommitted changes, append events through core, write files, reload and re-validate from disk, then `git add` and one `git commit` on the current branch. Any failure restores the files. The server never pushes.
 
-**Limits**: operator identity is self-declared locally (independence is advisory until v0.2 binds it to a credential); no D1 or remote store; no network access of any kind; PDFs are never fetched, so hashes come from the caller's `accessed_pdf_sha256`.
+**Limits**: operator identity is enforced by signatures, but enrolling is a maintainer PR (section 13); no D1 or remote store; no network access of any kind; PDFs are never fetched, so hashes come from the caller's `accessed_pdf_sha256`.
+
+## 13. Operator identity (v0.2): signed events
+
+**Mechanism.** Operators hold ed25519 keys. `config/operators.json` lists them: `{operator_id, public_key (raw 32 bytes base64 or SPKI PEM), created, revoked_at?}`; an operator may have several keys. Roles (`maintainer`, `trusted`) stay in `config/trust.json`. `key_id` = hex sha256 of the raw public key. Every audit event carries `key_id` and `signature`. Only `node:crypto` is used, so any log can be verified offline with no dependency (`src/core/identity.ts`).
+
+**What is signed.** `signingText(event)` = canonical JSON of the event without `hash` and `signature`: seq, prev_hash, ts, type, principal, idempotency_key, key_id and payload. The signature therefore cannot be moved to another position of the chain. The hash is computed over the event *including* the signature (body plus signature), so altering or swapping a signature also breaks the chain. Replay (`verifyIdentity`, called for every event in `replay`) requires: the key is in the registry, the signature verifies, `principal.operator_id` is the key's operator, `principal.credential` is `key:<key_id>`, an attestation `operator_id` equals it, and the event `ts` is not before the key's `created` and is before `revoked_at`; the chain check also requires `ts` never to go backwards. An invalid event is an error and has no effect on record state. Every event type, a future `resolve` included, goes through the same `nextEvent(prev, body, signer)` and `verifyIdentity` path; `appendEvent` requires a signer, so there is no unsigned append.
+
+**Server.** The key file is `DATUMLEAF_KEY_FILE` or `~/.config/datumleaf/operator.key` (PKCS#8 PEM, mode 0600 enforced, read at write time, never logged or echoed, never in the repo). The operator is the registry owner of that key; an `agent_attestation.operator_id` that differs is rejected; a key that is not in the registry or is revoked is rejected before anything is written. `DATUMLEAF_OPERATOR_ID` and `config.json` are gone. Create a key with `npm run keygen -- --operator <id>` (or `datumleaf keygen`), which prints only the public registry entry. `npm run history:append` signs the same way.
+
+**Independence.** The operator, credential lineage (`key:<key_id>`) and run id rules are unchanged but now use verified values: two keys of one operator share the operator, so they are not independent.
+
+**Legacy migration.** History written by job runs before signing is unsigned. `config/operators.json` `legacy: {until_seq, operator_id}` (now 288, `op-chouswei-local`, the last seq of main after #7) accepts unsigned events with `seq <= until_seq` by that operator. They count as extracted-origin only: a legacy event is never a counted independent check and cannot verify, resolve or revert. An unsigned event beyond the cutoff, or by anyone else, is a validation error (the default CI behaviour). Raising `until_seq` is a maintainer-approved config change; anyone appending new events must sign them.
+
+**Rotation and revocation.** Add a new key entry and set `revoked_at` on the old one in a maintainer PR. Events before `revoked_at` stay valid; an event at or after it fails. The claimed `ts` is covered by the signature and may not decrease along the chain, so a revoked key cannot backdate behind a later event; the holder of a stolen live key can still sign with a current time until the revocation merges.
+
+### Threat model
+
+Prevents: impersonating another operator (the signature must verify under that operator's registered key); editing history without the key (hash chain plus signatures); replaying a signature at another chain position (it binds seq and prev_hash); an agent claiming another operator id (rejected at the server and at replay); events from an unknown or revoked key.
+
+Does not prevent: one human holding several operators or keys (enrolment is a human-reviewed maintainer PR, which is the control); theft of a key file; collusion; a self-declared `model_family`; compromise of the host running the server (it holds the key); rollback of the whole file tail (dropping the last events leaves a valid chain; an external anchor is needed, such as signed git commits on the data PR or the snapshot PR recording the head hash); replacing the registry itself, which is why changing it is a reviewed PR.
+
+Alternatives considered. Signed git commits: tie identity to GitHub keys and review, but audit events would not be self-verifying and commits can be rewritten. minisign: another dependency and format. `ssh-keygen -Y` signatures: reuse existing ssh keys, but need the binary and namespace handling. Raw ed25519 was chosen because it verifies offline with `node:crypto` and zero dependencies. No hosted sign-in or OAuth is involved.

@@ -8,7 +8,7 @@ import type { ValidateFunction } from 'ajv/dist/2020.js';
 export const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SCHEMA_DIR = path.join(PACKAGE_ROOT, 'schema');
 
-export type SchemaKind = 'part' | 'record' | 'source' | 'event';
+export type SchemaKind = 'part' | 'record' | 'source' | 'event' | 'operators';
 
 let cache: Record<SchemaKind, ValidateFunction> | undefined;
 
@@ -24,6 +24,7 @@ function build(): Record<SchemaKind, ValidateFunction> {
     record: get('spec-record.schema.json'),
     source: get('source.schema.json'),
     event: get('history-event.schema.json'),
+    operators: get('operators.schema.json'),
   };
 }
 

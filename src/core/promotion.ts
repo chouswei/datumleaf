@@ -1,4 +1,5 @@
 import { canonicalJson } from './canonical.js';
+import { verifyIdentity, type OperatorRegistry } from './identity.js';
 import { relClose, type UnitTable } from './units.js';
 import type { HistoryEvent, Policy, Principal, Source, State, Trust } from './types.js';
 
@@ -8,6 +9,8 @@ export interface ReplayContext {
   units: UnitTable;
   policy: Policy;
   trust: Trust;
+  /** operator keys; every event's signature is verified against it */
+  registry: OperatorRegistry;
   sources: Pick<Source, 'sha256' | 'authoritative'>[];
 }
 
@@ -17,6 +20,8 @@ export interface CheckInfo {
   verdict: 'match' | 'mismatch';
   /** independent of the author and of every earlier check, and cites the right sha256 */
   counted: boolean;
+  /** the check event is a legacy unsigned one: never counted as independent */
+  legacy?: boolean;
   reasons: string[];
   resolved: boolean;
 }
@@ -55,6 +60,16 @@ export function openDissent(v: VersionInfo): boolean {
 export function openDispute(v: VersionInfo): boolean {
   return v.disputes.some((d) => !d.resolved);
 }
+/** Every open item behind the disputed overlay: counted dissenting checks and disputes that no maintainer `resolve` has closed. */
+export function openItems(v: VersionInfo): { audit_id: number; kind: 'dissenting_check' | 'dispute'; operator_id: string }[] {
+  return [
+    ...v.checks.filter((c) => c.counted && c.verdict === 'mismatch' && !c.resolved).map((c) => ({ audit_id: c.seq, kind: 'dissenting_check' as const, operator_id: c.principal.operator_id })),
+    ...v.disputes.filter((d) => !d.resolved).map((d) => ({ audit_id: d.seq, kind: 'dispute' as const, operator_id: d.principal.operator_id })),
+  ].sort((a, b) => a.audit_id - b.audit_id);
+}
+/** Resolution kinds a maintainer states when closing a dissent or dispute (`resolve` payload `outcome`). */
+export const RESOLUTION_KINDS = ['dissent_withdrawn', 'dispute_rejected', 'dispute_upheld_value_corrected', 'other'] as const;
+export type ResolutionKind = (typeof RESOLUTION_KINDS)[number];
 /** Evidence state of a version: extracted, checked or verified. The disputed overlay never changes it. */
 export function versionState(v: VersionInfo): State {
   return v.base;
@@ -201,6 +216,11 @@ export function replay(events: HistoryEvent[], ctx: ReplayContext): ReplayResult
 
   for (const e of events) {
     const p = e.payload ?? {};
+    // who wrote this? A forged, unsigned (after the cutoff), unknown-key or revoked-key event has no effect on state.
+    const id = verifyIdentity(e, ctx.registry);
+    if (id.kind === 'invalid') { err(e, `identity: ${id.error}`); continue; }
+    const legacy = id.kind === 'legacy';
+    if (legacy && (e.type === 'verify' || e.type === 'resolve' || e.type === 'revert')) { err(e, `a legacy unsigned event cannot ${e.type}; sign it with an operator key`); continue; }
     switch (e.type) {
       case 'add_source':
       case 'attest_source':
@@ -256,9 +276,10 @@ export function replay(events: HistoryEvent[], ctx: ReplayContext): ReplayResult
         if (v.superseded) reasons.push('version is superseded');
         const diffs = compareReading(v, p, ctx);
         const verdict: 'match' | 'mismatch' = p.mode === 'check' && diffs.length === 0 ? 'match' : 'mismatch';
+        if (legacy) reasons.push('legacy unsigned event (predates operator signing) is never an independent check');
         const counted = reasons.length === 0;
         if (!counted) warn(e, `not counted: ${[...new Set(reasons)].join('; ')}`);
-        v.checks.push({ seq: e.seq, principal: pr, verdict, counted, reasons: [...new Set(reasons)], resolved: false });
+        v.checks.push({ seq: e.seq, principal: pr, verdict, counted, ...(legacy ? { legacy } : {}), reasons: [...new Set(reasons)], resolved: false });
         settle(v);
         break;
       }
