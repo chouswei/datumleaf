@@ -7,7 +7,7 @@ States are **evidence levels, not guarantees**. The manufacturer's datasheet gov
 ## 1. Repository layout
 
 ```
-sysml/datumleaf.sysml        SysML v2 textual model: source of truth for the data model
+sysml-models/models/datumleaf.sysml  SysML v2 textual model: export backup of the SysMLEdge desk `datumleaf` (the desk is the working truth)
 schema/*.schema.json         JSON Schema 2020-12: common, spec-record, part-file, source, history-event
 vocab/parameters.json        controlled parameter vocabulary (ids <domain>.<name>)
 vocab/units.json             offline UCUM unit table (factor, offset, dimension)
@@ -26,7 +26,7 @@ test/                        vitest; fixtures under test/fixtures are fake ("Exa
 
 Never in git: PDFs and other binaries (CI rejects any tracked `*.pdf`, images, archives), datasheet prose, distributor or aggregator data (Digi-Key, Octopart/Nexar, Mouser, LCSC/JLCPCB/EasyEDA, SnapEDA and similar).
 
-**SysML note.** `sysml/datumleaf.sysml` was written by hand in SysML v2 textual notation. It has **not** been run through a SysML v2 parser or validator (none is available in this build); a SysMLEdge desk should run `validateModel` on it. What CI does check: the enum literals of `CommonParameter`, `VrefParameter`, `AdcParameter`, `PowerMonitorParameter` equal the names in `vocab/parameters.json` per domain (both directions), and `VerificationState`, `LimitKind`, `Statistic` equal the enums in `schema/common.schema.json`.
+**SysML note.** `sysml-models/models/datumleaf.sysml` (exported from the desk) was written by hand in SysML v2 textual notation. It has **not** been run through a SysML v2 parser or validator (none is available in this build); a SysMLEdge desk should run `validateModel` on it. What CI does check: the enum literals of `CommonParameter`, `VrefParameter`, `AdcParameter`, `PowerMonitorParameter` equal the names in `vocab/parameters.json` per domain (both directions), and `VerificationState`, `LimitKind`, `Statistic` equal the enums in `schema/common.schema.json`.
 
 ## 2. Ids
 

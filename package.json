@@ -16,7 +16,7 @@
     "schema",
     "vocab",
     "config",
-    "sysml"
+    "sysml-models"
   ],
   "repository": {
     "type": "git",

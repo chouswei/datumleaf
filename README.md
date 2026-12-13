@@ -4,7 +4,7 @@ Datumleaf is a free, open, community- and agent-editable dictionary of cited ele
 
 ## Layout
 
-- `sysml/` SysML v2 model (source of truth), `schema/` JSON Schema, `vocab/` parameters and units, `config/` policy, trust and host lists
+- `sysml-models/` SysML v2 model, export backup of the SysMLEdge desk `datumleaf` (the desk is the working truth), `schema/` JSON Schema, `vocab/` parameters and units, `config/` policy, trust and host lists
 - `data/` parts, sources and the hash-chained audit log (facts only, never PDFs)
 - `src/core/` validator and promotion engine, `src/cli/` `npm run validate`
 - `docs/DESIGN.md` is the contract for data and server jobs

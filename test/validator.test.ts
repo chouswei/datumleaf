@@ -147,4 +147,22 @@ describe('validator', () => {
       expect(validateVocab(store).map((i) => i.message).join('\n')).toMatch(/VrefParameter literal tempco has no vocab entry/);
     });
   });
+
+  it('tolerates only the two pending desk literals, with a warning', async () => {
+    const { validateVocab } = await import('../src/core/index.js');
+    const real = validateVocab(loadStore(PACKAGE_ROOT));
+    expect(real.filter((i) => i.severity === 'error')).toEqual([]);
+    const w = real.filter((i) => i.severity === 'warning').map((i) => i.message).join('\n');
+    expect(w).toMatch(/cmrr_current[^\n]*pending desk delta/);
+    expect(w).toMatch(/shunt_offset_current[^\n]*pending desk delta/);
+    // any other missing literal stays an error
+    const text = readFileSync(path.join(PACKAGE_ROOT, 'sysml-models/models/datumleaf.sysml'), 'utf8');
+    const tmp = path.join(mkdtempSync(path.join(tmpdir(), 'dl-')), 'm.sysml');
+    writeFileSync(tmp, text.replace(/\bgain_error\s*;/, ''));
+    const mod = validateVocab(loadStore(PACKAGE_ROOT), { sysmlPath: tmp });
+    expect(mod.some((i) => i.severity === 'error' && /lacks literal gain_error/.test(i.message))).toBe(true);
+    // once the literals are in the model there is no warning
+    writeFileSync(tmp, text.replace(/(enum def PowerMonitorParameter\s*\{)/, '$1 cmrr_current; shunt_offset_current;'));
+    expect(validateVocab(loadStore(PACKAGE_ROOT), { sysmlPath: tmp }).filter((i) => /pending desk delta/.test(i.message))).toEqual([]);
+  });
 });
