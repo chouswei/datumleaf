@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  classifyHost, compareReading, conditionsHash, currentVersion, evaluateVerify, isMaintainer, isTrusted, validateCitation,
-  type AgentAttestation, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
+  classifyHost, compareReading, conditionsHash, currentVersion, evaluateVerify, isMaintainer, isTrusted, openItems, RESOLUTION_KINDS, stateView, validateCitation,
+  type AgentAttestation, type ResolutionKind, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
 } from '../core/index.js';
 import { applyPlan, reject, replayOf, writableBranch, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
 import { ToolError, type Json, type View, loadView } from './view.js';
@@ -452,5 +452,35 @@ export const revertEdit = (ctx: Ctx, a: RevertIn) => write(ctx, 'revert_edit', a
   return {
     events: [{ type: 'revert', payload: { spec_id: a.spec_id, restore_version: a.record_version, reason: a.reason, ...(a.dispute_id ? { dispute_id: a.dispute_id } : {}), record: restored } }],
     parts: file, specId: a.spec_id, diff: diffRecords(old, rec), summary: `revert ${a.spec_id} to v${a.record_version} as v${rec.version}`, extra: { spec_id: a.spec_id, restored_from: a.record_version },
+  } as Plan;
+});
+
+// ---------- resolve_dispute ----------
+
+export { RESOLUTION_KINDS };
+export interface ResolveIn extends WriteCommon { spec_id: string; ref: number; resolution: ResolutionKind; reason: string }
+
+/** Maintainer only: appends a `resolve` event that closes one open dissenting check or dispute. It never edits the record or its evidence state. */
+export const resolveDispute = (ctx: Ctx, a: ResolveIn) => write(ctx, 'resolve_dispute', a, (v, who) => {
+  const fail = (code: string, msg: string, extra: Json = {}) => ({ reject: [msg], extra: { error_code: code, ...extra } });
+  if (!isMaintainer(v.store.trust, who.operator_id)) return fail('not_maintainer', `operator ${who.operator_id} is not a maintainer; only operators listed in maintainers[] of config/trust.json may resolve a dissent or dispute`);
+  const reason = (a.reason ?? '').trim();
+  if (!reason || reason.length > 500) return fail('bad_reason', 'reason is required and must be 1 to 500 characters');
+  if (!(RESOLUTION_KINDS as readonly string[]).includes(a.resolution)) return fail('bad_resolution', `resolution must be one of ${RESOLUTION_KINDS.join(', ')}`);
+  const cur = currentVersion(v.R, a.spec_id);
+  if (!cur) return fail('unknown_record', `unknown spec_id ${a.spec_id}`);
+  const open = openItems(cur);
+  const hit = open.find((i) => i.audit_id === a.ref);
+  if (!hit) {
+    const closed = cur.checks.some((c) => c.seq === a.ref && c.resolved) || cur.disputes.some((d) => d.seq === a.ref && d.resolved);
+    return closed
+      ? fail('already_resolved', `audit #${a.ref} on ${a.spec_id} is already resolved`, { open_items: open })
+      : fail('ref_not_open', `audit #${a.ref} is not an open dissenting check or dispute on the current version (v${cur.version}) of ${a.spec_id}`, { open_items: open });
+  }
+  const remaining = open.filter((i) => i.audit_id !== a.ref);
+  return {
+    events: [{ type: 'resolve', payload: { spec_id: a.spec_id, record_version: cur.version, ref: a.ref, outcome: a.resolution, reason, ref_kind: hit.kind } }],
+    specId: a.spec_id, summary: `resolve #${a.ref} on ${a.spec_id} (${a.resolution})`,
+    extra: { spec_id: a.spec_id, resolved_ref: a.ref, resolution: a.resolution, state_before: stateView(cur).state, overlay_lifted: remaining.length === 0, remaining_open: remaining },
   } as Plan;
 });

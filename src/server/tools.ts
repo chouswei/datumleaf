@@ -89,7 +89,7 @@ export function registerTools(server: McpServer, ctx: Ctx): void {
     { document_id: z.string(), min_state: minState }, (v, a) => R.getSource(v, a));
   read('explain_discrepancy', 'Other records or revisions for the same parameter that disagree with this one, the datasheet\'s own notes, and open dissent or disputes.',
     { spec_id: z.string(), min_state: minState }, (v, a) => R.explainDiscrepancy(v, a));
-  read('get_history', 'Ordered audit events for one record (create, edit, check, verify, dispute, revert) with principal and client, and whether the hash chain is intact.',
+  read('get_history', 'Ordered audit events for one record (create, edit, check, verify, dispute, resolve, revert) with principal and client, and whether the hash chain is intact.',
     { spec_id: z.string(), min_state: minState }, (v, a) => R.getHistory(v, a));
 
   const change = z.object({
@@ -119,4 +119,6 @@ export function registerTools(server: McpServer, ctx: Ctx): void {
     { target: z.object({ spec_id: z.string().optional(), record_version: z.number().int().min(1).optional(), part_id: z.string().optional(), source_id: z.string().optional() }), reason: z.enum(W.DISPUTE_REASONS), evidence: citation.extend({ proposed_value: quantity.optional() }).optional() }, (a) => W.dispute(ctx, a));
   writeTool('revert_edit', 'Restore an earlier version of a record as a NEW version (history is never rewritten). Maintainers, or trusted operators on their own edits (config/trust.json).',
     { spec_id: z.string(), record_version: z.number().int().min(1).describe('the version whose content to restore'), reason: z.string().min(1).max(300), dispute_id: z.number().int().optional() }, (a) => W.revertEdit(ctx, a));
+  writeTool('resolve_dispute', 'MAINTAINER ONLY (operator listed in config/trust.json maintainers[]). Close one open dissenting check or dispute on a record by its audit id, with a resolution kind and a reason. Appends a `resolve` event; the record\'s evidence state is never edited, and the disputed overlay lifts only when no other open check or dispute remains (they are listed in `remaining_open`). Refuses non-maintainers (error_code not_maintainer), a ref that is not open on the current version (ref_not_open, already_resolved) and main.',
+    { spec_id: z.string(), ref: z.number().int().min(1).describe('audit id of the open dissenting check or dispute to close (see explain_discrepancy)'), resolution: z.enum(W.RESOLUTION_KINDS), reason: z.string().min(1).max(500), dry_run: z.boolean().optional() }, (a) => W.resolveDispute(ctx, a));
 }
