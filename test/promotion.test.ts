@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { chain, evaluateVerify, replay, versionState, type Principal } from '../src/core/index.js';
-import { addSource, alice, bob, carol, checkBody, create, ctx, dave, edit, principal, rec0, record, run, verify } from './fixtures/factory.js';
+import { evaluateVerify, replay, versionState, type Principal } from '../src/core/index.js';
+import { addSource, alice, bob, carol, chain, checkBody, create, ctx, dave, edit, principal, rec0, record, run, verify } from './fixtures/factory.js';
 
 const attestTwice = [addSource(alice), addSource(bob)]; // hash consensus
 const resolve = (p: Principal, ref: number) => ({ type: 'resolve' as const, principal: p, payload: { ref, outcome: 'dismissed' } });
@@ -24,12 +24,14 @@ describe('promotion: extracted -> checked', () => {
     const sameRun = { ...bob, run_id: alice.run_id };
     expect(run([create(alice), checkBody(sameRun, rec0)]).state).toBe('extracted');
 
-    const sameCred = { ...bob, credential: alice.credential };
-    expect(run([create(alice), checkBody(sameCred, rec0)]).state).toBe('extracted');
+    // a second key of the author is the same operator: not independent (credential lineage differs, operator rule still bites)
+    const author2 = principal('alice#2');
+    expect(author2.operator_id).toBe('alice');
+    expect(run([create(alice), checkBody(author2, rec0)]).state).toBe('extracted');
   });
 
   it('does not count a second check by an operator that already checked', () => {
-    const r = run([create(alice), checkBody(bob, rec0), checkBody({ ...bob, credential: 'other', run_id: 'run-2' }, rec0)]);
+    const r = run([create(alice), checkBody(bob, rec0), checkBody(principal('bob#2', 'gpt', 'run-2'), rec0)]);
     expect(r.cur!.checks[1].counted).toBe(false);
     expect(r.cur!.checks[1].reasons).toContain('operator already checked this version');
   });

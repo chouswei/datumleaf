@@ -4,8 +4,7 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { describe, expect, it } from 'vitest';
-import { PACKAGE_ROOT } from '../src/core/index.js';
-import { configuredOperator } from '../src/server/write.js';
+import { PACKAGE_ROOT, defaultKeyFile } from '../src/core/index.js';
 import { TOOL_NAMES } from '../src/server/server.js';
 import { makeStore } from './fixtures/store.js';
 
@@ -20,14 +19,10 @@ describe('no network', () => {
   });
 });
 
-describe('operator identity', () => {
-  it('prefers DATUMLEAF_OPERATOR_ID, then the config file, else none', () => {
-    const home = mkdtempSync(path.join(os.tmpdir(), 'dl-home-'));
-    expect(configuredOperator({}, home)).toBeUndefined();
-    mkdirSync(path.join(home, '.config/datumleaf'), { recursive: true });
-    writeFileSync(path.join(home, '.config/datumleaf/config.json'), JSON.stringify({ operator_id: 'from-file' }));
-    expect(configuredOperator({}, home)).toBe('from-file');
-    expect(configuredOperator({ DATUMLEAF_OPERATOR_ID: 'from-env' }, home)).toBe('from-env');
+describe('key file location', () => {
+  it('prefers DATUMLEAF_KEY_FILE, else ~/.config/datumleaf/operator.key', () => {
+    expect(defaultKeyFile({ DATUMLEAF_KEY_FILE: '/x/k.pem' }, '/home/u')).toBe('/x/k.pem');
+    expect(defaultKeyFile({}, '/home/u')).toBe('/home/u/.config/datumleaf/operator.key');
   });
 });
 

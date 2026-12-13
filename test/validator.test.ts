@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { PACKAGE_ROOT, chain, classifyHost, conditionsHash, loadStore, looksLikeProse, trackedFileIssues, validateRepo, verifyChain, type PartFile, type Source, type SpecRecord } from '../src/core/index.js';
-import { alice, addSource, create, part, record, source, writeRepo, citation } from './fixtures/factory.js';
+import { PACKAGE_ROOT, classifyHost, conditionsHash, loadStore, looksLikeProse, trackedFileIssues, validateRepo, verifyChain, type PartFile, type Source, type SpecRecord } from '../src/core/index.js';
+import { alice, addSource, chain, create, part, record, source, writeRepo, citation } from './fixtures/factory.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const dirs: string[] = [];

@@ -369,7 +369,7 @@ export const checkRecord = (ctx: Ctx, a: CheckRecordIn) => write(ctx, 'check_rec
   };
   const warnings: string[] = [];
   attWarn(who, a.citation.sha256, warnings);
-  const ctxReplay = { units, policy: v.store.policy, trust: v.store.trust, sources: [...v.sources.values()] };
+  const ctxReplay = { units, policy: v.store.policy, trust: v.store.trust, registry: v.store.registry, sources: [...v.sources.values()] };
   const differences = compareReading(ver, payload, ctxReplay);
   return {
     events: [{ type: 'check', payload }], specId: a.spec_id, warnings, summary: `${a.mode} ${a.spec_id} v${a.record_version}`,
@@ -390,7 +390,7 @@ export const verifyRecord = (ctx: Ctx, a: VerifyRecordIn) => write(ctx, 'verify_
   const cur = currentVersion(v.R, a.spec_id);
   if (!cur) return { reject: [`unknown spec_id ${a.spec_id}`] };
   if (cur.version !== a.record_version) return { reject: [`record_version ${a.record_version} is not current (current ${cur.version})`], extra: { current_version: cur.version } };
-  const ev = evaluateVerify(cur, who, { units: v.store.units, policy: v.store.policy, trust: v.store.trust, sources: [...v.sources.values()] }, v.R.attestors);
+  const ev = evaluateVerify(cur, who, { units: v.store.units, policy: v.store.policy, trust: v.store.trust, registry: v.store.registry, sources: [...v.sources.values()] }, v.R.attestors);
   const extra = { spec_id: a.spec_id, qualifying_checks: qualifying(cur), unmet: ev.unmet, ...(ev.path ? { path: ev.path } : {}) };
   if (cur.base === 'verified') return { events: [], specId: a.spec_id, summary: '', extra: { ...extra, status: 'already_verified' } } as Plan;
   if (!ev.ok) return { reject: [`verification conditions are unmet: ${ev.unmet.join('; ')}`], extra };

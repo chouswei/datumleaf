@@ -52,7 +52,7 @@ describe('every write', () => {
     expect(run.validation.errors[0]).toMatch(/run_id/);
     const pinned = await connect(dir, 'alice');
     const x = await pinned.call('edit_spec', newRec()); // attestation says bob
-    expect(x.validation.errors[0]).toMatch(/configured operator \(alice\)/);
+    expect(x.validation.errors[0]).toMatch(/operator of your signing key \(alice\)/);
     await pinned.close();
     expect(auditLines(dir)).toBe(3);
   });
