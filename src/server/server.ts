@@ -15,7 +15,7 @@ export interface ServerOptions {
 
 export const TOOL_NAMES = [
   'resolve_part', 'get_specs', 'compare_parts', 'search_by_spec', 'cite', 'list_parameters', 'get_source', 'explain_discrepancy', 'get_history',
-  'edit_spec', 'add_part', 'add_source', 'check_record', 'verify_record', 'dispute', 'revert_edit',
+  'edit_spec', 'add_part', 'add_source', 'check_record', 'verify_record', 'dispute', 'revert_edit', 'resolve_dispute',
 ] as const;
 
 export function createServer(opts: ServerOptions): McpServer {

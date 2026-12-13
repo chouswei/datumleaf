@@ -32,7 +32,7 @@ describe('operator identity', () => {
 });
 
 describe('stdio', () => {
-  it('starts as a process and lists the 16 tools', async () => {
+  it('starts as a process and lists the 17 tools', async () => {
     const dir = makeStore();
     const transport = new StdioClientTransport({ command: process.execPath, args: ['--import', 'tsx', 'src/server/index.ts', '--data', dir], cwd: PACKAGE_ROOT, stderr: 'ignore' });
     const client = new Client({ name: 'smoke', version: '0.0.0' });
@@ -40,7 +40,7 @@ describe('stdio', () => {
     try {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES].sort());
-      expect(tools).toHaveLength(16);
+      expect(tools).toHaveLength(17);
     } finally {
       await client.close();
     }
@@ -51,7 +51,7 @@ describe('stdio', () => {
     const client = new Client({ name: 'smoke', version: '0.0.0' });
     await client.connect(transport);
     try {
-      expect((await client.listTools()).tools).toHaveLength(16);
+      expect((await client.listTools()).tools).toHaveLength(17);
     } finally {
       await client.close();
     }
