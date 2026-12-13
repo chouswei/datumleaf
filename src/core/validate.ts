@@ -153,7 +153,9 @@ export function validateStore(store: Store, opts: ValidateOptions = {}): Issue[]
     for (const m of schemaErrors('event', e)) out.push({ severity: 'error', file: AUDIT, message: `event #${e?.seq}: schema: ${m}` });
   });
   for (const m of verifyChain(store.events)) out.push({ severity: 'error', file: AUDIT, message: m });
-  const R = replay(store.events, { units: store.units, policy: store.policy, trust: store.trust, sources: [...sources.values()] });
+  for (const m of store.registry.errors) out.push({ severity: 'error', file: 'config/operators.json', message: m });
+  for (const m of schemaErrors('operators', store.operators)) out.push({ severity: 'error', file: 'config/operators.json', message: `schema: ${m}` });
+  const R = replay(store.events, { units: store.units, policy: store.policy, trust: store.trust, registry: store.registry, sources: [...sources.values()] });
   for (const m of R.errors) out.push({ severity: 'error', file: AUDIT, message: m });
   for (const m of R.warnings) out.push({ severity: 'warning', file: AUDIT, message: m });
   for (const s of sources.values()) {

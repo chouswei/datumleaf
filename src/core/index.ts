@@ -3,6 +3,7 @@ export * from './canonical.js';
 export * from './units.js';
 export * from './hosts.js';
 export * from './schemas.js';
+export * from './identity.js';
 export * from './history.js';
 export * from './store.js';
 export * from './sysml.js';

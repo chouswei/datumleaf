@@ -121,6 +121,10 @@ export interface HistoryEvent {
   idempotency_key?: string;
   payload: any;
   prev_hash: string;
+  /** ed25519 key (sha256 of the raw public key, hex) that signed this event; absent only on legacy events */
+  key_id?: string;
+  /** base64 ed25519 signature over signingText(event); absent only on legacy events */
+  signature?: string;
   hash: string;
 }
 

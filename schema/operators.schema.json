@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datumleaf.dev/schema/operators.schema.json",
+  "title": "config/operators.json: operator public keys and the legacy-unsigned cutoff (changed only by a maintainer-approved PR)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operators"],
+  "properties": {
+    "_comment": { "type": "string" },
+    "legacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["until_seq", "operator_id"],
+      "properties": {
+        "until_seq": { "type": "integer", "minimum": 0, "description": "events with seq <= this by operator_id may be unsigned; they never count as an independent check" },
+        "operator_id": { "type": "string", "minLength": 1, "maxLength": 80 }
+      }
+    },
+    "operators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operator_id", "public_key", "created"],
+        "properties": {
+          "operator_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "public_key": { "type": "string", "minLength": 40, "description": "ed25519: raw 32 bytes as base64 (44 chars), or an SPKI PEM" },
+          "created": { "type": "string", "format": "date-time" },
+          "revoked_at": { "type": "string", "format": "date-time", "description": "events with ts at or after this are invalid; earlier events stay valid" }
+        }
+      }
+    }
+  }
+}

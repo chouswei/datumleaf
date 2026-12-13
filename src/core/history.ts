@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { canonicalJson, sha256Hex, ZERO_HASH } from './canonical.js';
+import { signingText, type Signer } from './identity.js';
 import type { EventType, HistoryEvent, Principal } from './types.js';
 
 export const AUDIT_PATH = path.join('data', 'history', 'audit.jsonl');
@@ -18,8 +19,13 @@ export interface EventBody {
   idempotency_key?: string;
 }
 
-/** Build the next event of a chain. `prev` is the previous event or undefined for the first line. */
-export function nextEvent(prev: HistoryEvent | undefined, body: EventBody): HistoryEvent {
+/**
+ * Build the next event of a chain. `prev` is the previous event or undefined for the first line.
+ * With a signer the event carries key_id and an ed25519 signature over everything but hash and signature
+ * (so it binds seq and prev_hash); the hash then covers the signature too. Without one it is a legacy-shaped
+ * unsigned event, which validation only accepts at or below the legacy cutoff. Every write path passes a signer.
+ */
+export function nextEvent(prev: HistoryEvent | undefined, body: EventBody, signer?: Signer): HistoryEvent {
   const base = {
     seq: (prev?.seq ?? 0) + 1,
     ts: body.ts ?? new Date().toISOString(),
@@ -28,16 +34,18 @@ export function nextEvent(prev: HistoryEvent | undefined, body: EventBody): Hist
     ...(body.idempotency_key ? { idempotency_key: body.idempotency_key } : {}),
     payload: body.payload,
     prev_hash: prev?.hash ?? ZERO_HASH,
+    ...(signer ? { key_id: signer.key_id } : {}),
   };
-  return { ...base, hash: eventHash(base as any) };
+  const signed = signer ? { ...base, signature: signer.sign(signingText(base as any)) } : base;
+  return { ...signed, hash: eventHash(signed as any) } as HistoryEvent;
 }
 
 /** Chain a list of bodies into events (used by tests and importers). */
-export function chain(bodies: EventBody[], start?: HistoryEvent): HistoryEvent[] {
+export function chain(bodies: EventBody[], start?: HistoryEvent, signerFor?: (b: EventBody) => Signer | undefined): HistoryEvent[] {
   const out: HistoryEvent[] = [];
   let prev = start;
   for (const b of bodies) {
-    prev = nextEvent(prev, b);
+    prev = nextEvent(prev, b, signerFor?.(b));
     out.push(prev);
   }
   return out;
@@ -65,6 +73,7 @@ export function verifyChain(events: HistoryEvent[]): string[] {
     if (e.seq !== i + 1) errors.push(`event #${i + 1}: seq is ${e.seq}, expected ${i + 1}`);
     if (e.prev_hash !== prevHash) errors.push(`event #${e.seq}: prev_hash does not match the previous event (chain broken or log edited)`);
     if (eventHash(e) !== e.hash) errors.push(`event #${e.seq}: hash does not match its content (event was altered)`);
+    if (i > 0 && Date.parse(e.ts) < Date.parse(events[i - 1].ts)) errors.push(`event #${e.seq}: ts is earlier than the previous event (a revoked key could otherwise backdate)`);
     prevHash = e.hash;
   });
   return errors;
@@ -76,10 +85,10 @@ export function readAudit(root: string): HistoryEvent[] {
   return parseAudit(readFileSync(p, 'utf8')).events;
 }
 
-/** Append one event to data/history/audit.jsonl (O_APPEND; never rewrites). Returns the stored event. */
-export function appendEvent(root: string, body: EventBody): HistoryEvent {
+/** Append one signed event to data/history/audit.jsonl (O_APPEND; never rewrites). Returns the stored event. */
+export function appendEvent(root: string, body: EventBody, signer: Signer): HistoryEvent {
   const events = readAudit(root);
-  const e = nextEvent(events[events.length - 1], body);
+  const e = nextEvent(events[events.length - 1], body, signer);
   const p = path.join(root, AUDIT_PATH);
   mkdirSync(path.dirname(p), { recursive: true });
   appendFileSync(p, JSON.stringify(e) + '\n');

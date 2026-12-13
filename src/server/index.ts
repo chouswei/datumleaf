@@ -4,7 +4,12 @@ import path from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createServer } from './server.js';
 
-// usage: datumleaf [--data <dir>]   (default: the current directory)
+if (process.argv[2] === 'keygen') {
+  const { keygen } = await import('../cli/keygen.js');
+  process.exit(keygen(process.argv.slice(3)));
+}
+
+// usage: datumleaf [--data <dir>]  |  datumleaf keygen --operator <id> [--out <file>]   (default: the current directory)
 function dataDir(argv: string[]): string {
   const i = argv.findIndex((a) => a === '--data' || a.startsWith('--data='));
   if (i < 0) return process.cwd();
@@ -17,7 +22,7 @@ function dataDir(argv: string[]): string {
 }
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
-  console.error('datumleaf [--data <dir>]\nLocal stdio MCP server for the Datumleaf spec dictionary. DATUMLEAF_OPERATOR_ID sets your (self-declared) operator id.');
+  console.error('datumleaf [--data <dir>]\nLocal stdio MCP server for the Datumleaf spec dictionary. Writes are signed with your ed25519 key (DATUMLEAF_KEY_FILE, default ~/.config/datumleaf/operator.key); your operator id comes from the key registry (config/operators.json). Create a key: datumleaf keygen --operator <id>.');
   process.exit(0);
 }
 

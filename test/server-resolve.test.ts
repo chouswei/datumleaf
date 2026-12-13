@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadStore, validateStore, verifyChain } from '../src/core/index.js';
+import { loadStore, validateStore, verifyChain, verifyIdentity } from '../src/core/index.js';
+import { keyIdFor, signerFor } from './fixtures/keys.js';
 import { citation } from './fixtures/factory.js';
 import { REC0, auditLines, bob, carol, checkArgs, commitCount, connect, dave, dirty, erin, ids, makeStore, setTrust, sh } from './fixtures/store.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 let dir: string;
@@ -22,6 +23,35 @@ const events = () => readFileSync(path.join(dir, 'data/history/audit.jsonl'), 'u
 const errorsOf = () => validateStore(loadStore(dir), { skipSysml: true }).filter((i) => i.severity === 'error');
 
 describe('resolve_dispute', () => {
+  it('signs the resolve event with the maintainer key, like every other write', async () => {
+    const d = await dispute();
+    const r = await resolve(erin, { ref: d.audit_id });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    const ev = events().at(-1);
+    expect(ev.type).toBe('resolve');
+    expect(ev.key_id).toBe(keyIdFor('erin'));
+    expect(ev.signature).toBeDefined();
+    expect(ev.principal.credential).toBe('key:' + signerFor('erin').key_id);
+    expect(verifyIdentity(ev, loadStore(dir).registry).kind).toBe('signed');
+    expect(errorsOf()).toEqual([]);
+  });
+
+  it('replay and validation reject an unsigned resolve appended after the cutoff', async () => {
+    const d = await dispute();
+    const r = await resolve(erin, { ref: d.audit_id });
+    expect(r.ok).toBe(true);
+    const f = path.join(dir, 'data/history/audit.jsonl');
+    const lines = readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const last = lines.at(-1);
+    const { hash: _h, signature: _s, key_id: _k, ...rest } = last;
+    const { eventHash } = await import('../src/core/history.js');
+    const forged: any = { ...rest, seq: last.seq + 1, prev_hash: last.hash };
+    forged.hash = eventHash(forged);
+    writeFileSync(f, readFileSync(f, 'utf8').replace(/\n?$/, '\n') + JSON.stringify(forged) + '\n');
+    expect(errorsOf().map((e: any) => e.message ?? JSON.stringify(e)).join(' | ')).toMatch(/unsigned event after the legacy cutoff|unsigned/);
+    expect(loadStore(dir).events.length).toBeGreaterThan(0);
+  });
+
   it('is registered as a write tool (17 tools)', async () => {
     expect((await s.client.listTools()).tools).toHaveLength(17);
   });
