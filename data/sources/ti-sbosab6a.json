@@ -1,0 +1,20 @@
+{
+ "document_id": "ti-sbosab6a",
+ "url": "https://www.ti.com/lit/ds/symlink/ina780b.pdf",
+ "manufacturer": "Texas Instruments",
+ "title": "INA780A, INA780B 85-V, 16-bit, precision I2C output digital power monitor with EZShunt technology datasheet",
+ "document_type": "datasheet",
+ "revision": "SBOSAB6A (as printed)",
+ "doc_date": "December 2023",
+ "sha256": "53dc9260583ff48ed88b2eb1948ad7a7bf14735e903904cf3cf6a2a4b395dbce",
+ "byte_size": 2652941,
+ "page_count": 50,
+ "retrieved_at": "2026-12-13",
+ "attestations": [
+  {
+   "operator_id": "op-chouswei-local",
+   "at": "2026-12-13T00:19:32.409Z"
+  }
+ ],
+ "authoritative": false
+}
