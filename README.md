@@ -15,7 +15,7 @@ npm ci && npm run typecheck && npm test && npm run validate
 
 ## Run locally (MCP server)
 
-A local stdio MCP server: 9 read tools and 7 agent write tools over a Datumleaf data directory. It never touches the network and never pushes.
+A local stdio MCP server: 9 read tools and 8 write tools (7 agent tools plus the maintainer-only `resolve_dispute`) over a Datumleaf data directory. It never touches the network and never pushes.
 
 ```
 npx datumleaf --data .          # --data defaults to the current directory

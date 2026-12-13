@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateVerify, replay, versionState, type Principal } from '../src/core/index.js';
+import { evaluateVerify, openItems, replay, versionState, type Principal } from '../src/core/index.js';
 import { addSource, alice, bob, carol, chain, checkBody, create, ctx, dave, edit, principal, rec0, record, run, verify } from './fixtures/factory.js';
 
 const attestTwice = [addSource(alice), addSource(bob)]; // hash consensus
@@ -85,6 +85,16 @@ describe('promotion: extracted -> checked', () => {
     expectOverlay(run([create(alice), dispute(carol), checkBody(bob, rec0)]));
     const c = ctx({ maintainers: ['maint'] });
     expect(run([create(alice), dispute(carol), checkBody(bob, rec0), resolve(principal('maint'), 2)], c)).toMatchObject({ state: 'checked', disputed: false });
+  });
+
+  it('lists open items and drops each one a maintainer resolves, in audit order', () => {
+    const c = ctx({ maintainers: ['maint'] });
+    const base = [create(alice), dispute(carol), checkBody(bob, rec0, { mode: 'mismatch' })];
+    const open = (evs: any[]) => openItems(run(evs, c).cur!).map((i) => [i.audit_id, i.kind]);
+    expect(open(base)).toEqual([[2, 'dispute'], [3, 'dissenting_check']]);
+    expect(open([...base, resolve(principal('maint'), 2)])).toEqual([[3, 'dissenting_check']]);
+    expect(open([...base, resolve(principal('maint'), 2), resolve(principal('maint'), 3)])).toEqual([]);
+    expect(open([...base, resolve(carol, 2)])).toHaveLength(2); // a non-maintainer resolve changes nothing
   });
 });
 

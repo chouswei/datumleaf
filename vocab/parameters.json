@@ -1452,6 +1452,7 @@
    "dimension": "resistance",
    "preferred_unit": "mOhm",
    "allowed_units": [
+    "uOhm",
     "Ohm",
     "mOhm",
     "kOhm",
@@ -1462,6 +1463,7 @@
     "RSHUNT internal"
    ],
    "statistics": [
+    "min",
     "typ",
     "max"
    ],
@@ -1663,6 +1665,48 @@
     "max"
    ],
    "description": "Input impedance of the bus-voltage pin."
+  },
+  {
+   "id": "pm.cmrr_current",
+   "domain": "pm",
+   "name": "cmrr_current",
+   "dimension": "current_per_voltage",
+   "preferred_unit": "uA/V",
+   "allowed_units": [
+    "uA/V",
+    "mA/V"
+   ],
+   "aliases": [
+    "CMRR"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "symmetric_allowed": true,
+   "description": "Common-mode rejection of a power monitor with an integrated shunt, stated as output current error per volt of common-mode change."
+  },
+  {
+   "id": "pm.shunt_offset_current",
+   "domain": "pm",
+   "name": "shunt_offset_current",
+   "dimension": "current",
+   "preferred_unit": "mA",
+   "allowed_units": [
+    "A",
+    "mA",
+    "uA"
+   ],
+   "aliases": [
+    "Ios",
+    "input offset current"
+   ],
+   "statistics": [
+    "typ",
+    "max"
+   ],
+   "symmetric_allowed": true,
+   "description": "Input-referred current offset of a power monitor with an integrated shunt."
   },
   {
    "id": "adc.supply_current",

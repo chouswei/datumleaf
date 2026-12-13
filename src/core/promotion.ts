@@ -60,6 +60,16 @@ export function openDissent(v: VersionInfo): boolean {
 export function openDispute(v: VersionInfo): boolean {
   return v.disputes.some((d) => !d.resolved);
 }
+/** Every open item behind the disputed overlay: counted dissenting checks and disputes that no maintainer `resolve` has closed. */
+export function openItems(v: VersionInfo): { audit_id: number; kind: 'dissenting_check' | 'dispute'; operator_id: string }[] {
+  return [
+    ...v.checks.filter((c) => c.counted && c.verdict === 'mismatch' && !c.resolved).map((c) => ({ audit_id: c.seq, kind: 'dissenting_check' as const, operator_id: c.principal.operator_id })),
+    ...v.disputes.filter((d) => !d.resolved).map((d) => ({ audit_id: d.seq, kind: 'dispute' as const, operator_id: d.principal.operator_id })),
+  ].sort((a, b) => a.audit_id - b.audit_id);
+}
+/** Resolution kinds a maintainer states when closing a dissent or dispute (`resolve` payload `outcome`). */
+export const RESOLUTION_KINDS = ['dissent_withdrawn', 'dispute_rejected', 'dispute_upheld_value_corrected', 'other'] as const;
+export type ResolutionKind = (typeof RESOLUTION_KINDS)[number];
 /** Evidence state of a version: extracted, checked or verified. The disputed overlay never changes it. */
 export function versionState(v: VersionInfo): State {
   return v.base;

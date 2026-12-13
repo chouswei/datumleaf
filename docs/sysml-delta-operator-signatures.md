@@ -34,3 +34,7 @@ Element names follow the existing model's style (attributes on the event parts, 
 ```
 
 Rules to state next to the model (requirement or constraint text): an event is valid only if its `key_id` names a registered `OperatorKey` not revoked at the event's `ts`, the signature verifies, and `principal.operator_id` equals the key's `operator_id`; two keys of one operator are not independent; a legacy unsigned event never counts as an independent check.
+
+## Resolve events (after #5 merged)
+
+`resolve_dispute` (merged in #5) appends a `resolve` event through the same signing path as every other write (`applyPlan` signs each event with the operator's key), so `key_id` and `signature` apply to `ResolveEvent` exactly as to `AuditEvent`. No extra model element is needed beyond adding `key_id : String [0..1]` and `signature : String [0..1]` to `ResolveEvent` as well, if the desk models it separately from `AuditEvent`. Rule: a `resolve` event is never accepted unsigned (a legacy unsigned event cannot resolve), whatever the cutoff. `docs/sysml-delta-resolve-dispute.md` is unchanged.

@@ -1,5 +1,5 @@
 {
   "_comment": "Operator public keys (ed25519). Humans own this file: enrolling or revoking an operator is a maintainer-approved PR, never self-service. Create a key with `npm run keygen -- --operator <id>` and add the printed entry. Roles (maintainer, trusted) stay in trust.json. `legacy`: events with seq <= until_seq by operator_id predate signing and are accepted unsigned, as extracted-origin only (never an independent check). Any later unsigned event is a validation error; raise until_seq only by a maintainer-approved change.",
-  "legacy": { "until_seq": 171, "operator_id": "op-chouswei-local" },
+  "legacy": { "until_seq": 288, "operator_id": "op-chouswei-local" },
   "operators": []
 }

@@ -291,8 +291,8 @@ describe('real history on this branch (read only)', () => {
   const store = loadStore(PACKAGE_ROOT);
   const N = store.operators.legacy!.until_seq;
 
-  it('the legacy cutoff is recorded in config and is 171', () => {
-    expect(N).toBe(171);
+  it('the legacy cutoff is recorded in config and is 288 (last seq of main\'s history after #7)', () => {
+    expect(N).toBe(288);
     expect(store.operators.legacy!.operator_id).toBe('op-chouswei-local');
   });
 
@@ -313,5 +313,39 @@ describe('real history on this branch (read only)', () => {
     const raw = readFileSync(path.join(PACKAGE_ROOT, 'data/history/audit.jsonl'), 'utf8');
     expect(parseAudit(raw).events.map((e) => canonicalJson(e)).length).toBe(store.events.length);
     expect(existsSync(path.join(PACKAGE_ROOT, 'config/operators.json'))).toBe(true);
+  });
+});
+
+describe('resolve events and signing', () => {
+  const maint = principal('maint');
+  const resolveBody = (p = maint): EventBody => ({ type: 'resolve', principal: p, payload: { spec_id: rec0.spec_id, record_version: 1, ref: 3, outcome: 'dispute_rejected', reason: 'fake', ref_kind: 'dispute' } });
+
+  it('rejects an unsigned resolve event after the legacy cutoff', () => {
+    const a1 = nextEvent(undefined, body(legacyPrincipal));
+    const a2 = nextEvent(a1, body(legacyPrincipal));
+    const u = nextEvent(a2, resolveBody({ ...maint, operator_id: 'op-chouswei-local' }));
+    const r = reg({}, LEGACY);
+    expect(u.seq).toBe(3);
+    expect(kind(u, r)).toMatchObject({ kind: 'invalid', error: expect.stringMatching(/after the legacy cutoff/) });
+    const R = replay([a1, a2, u], { ...ctx(), registry: r });
+    expect(R.errors.join()).toMatch(/after the legacy cutoff/);
+  });
+
+  it('rejects an unsigned resolve event from a non-legacy operator even below the cutoff', () => {
+    const u = nextEvent(undefined, resolveBody());
+    expect(kind(u, reg({}, { until_seq: 9, operator_id: 'op-chouswei-local' }))).toMatchObject({ kind: 'invalid' });
+  });
+
+  it('accepts a signed resolve event and rejects one altered after signing', () => {
+    const e = nextEvent(undefined, resolveBody(), signerFor('maint'));
+    expect(kind(e).kind).toBe('signed');
+    const tampered = { ...e, payload: { ...e.payload, outcome: 'other' } };
+    expect(kind(tampered).kind).toBe('invalid');
+  });
+
+  it('every event beyond the legacy cutoff on the real log is signed', () => {
+    const store = loadStore(PACKAGE_ROOT);
+    const N = store.operators.legacy!.until_seq;
+    for (const e of store.events.filter((x) => x.seq > N)) expect(e.signature).toBeDefined();
   });
 });

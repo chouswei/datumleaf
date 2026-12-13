@@ -205,5 +205,6 @@ package Datumleaf {
         input_bias_current; cmrr; temperature_sensor_accuracy; temperature_sensor_resolution;
         alert_response_time; shutdown_leakage_input;
         shunt_offset_psrr; bus_offset_drift; vbus_input_impedance;
+        cmrr_current; shunt_offset_current;
     }
 }

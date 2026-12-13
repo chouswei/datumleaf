@@ -322,7 +322,7 @@ function summarise(e: { type: string; payload: any }): Json {
     case 'check': return { record_version: p.record_version, mode: p.mode, ...(p.note ? { note: p.note } : {}) };
     case 'verify': return { record_version: p.record_version, ...(p.justification ? { justification: p.justification } : {}) };
     case 'dispute': return { reason: p.reason, ...(p.target?.record_version ? { record_version: p.target.record_version } : {}) };
-    case 'resolve': return { ref: p.ref, outcome: p.outcome };
+    case 'resolve': return { ref: p.ref, outcome: p.outcome, ...(p.reason ? { reason: p.reason } : {}) };
     default: return {};
   }
 }
