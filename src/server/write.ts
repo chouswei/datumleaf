@@ -15,15 +15,23 @@ export interface WriteCommon {
   dry_run?: boolean;
 }
 
+/** The checks every write makes on its common fields, whoever signs it (the local server and the hosted prepare step). */
+export function commonErrors(c: WriteCommon): string[] {
+  const errors: string[] = [];
+  const att = c.agent_attestation;
+  if (!c.declaration?.facts_only || !c.declaration?.no_distributor_data) errors.push('declaration.facts_only and declaration.no_distributor_data must both be true');
+  if (att?.run_id !== c.run_id) errors.push(`agent_attestation.run_id (${att?.run_id}) must equal run_id (${c.run_id})`);
+  if (!/^[0-9a-f]{64}$/.test(att?.accessed_pdf_sha256 ?? '')) errors.push('agent_attestation.accessed_pdf_sha256 must be 64 lowercase hex characters');
+  return errors;
+}
+
 /**
  * The local principal. The operator is NOT self-declared: it is the owner of the signing key (config/operators.json).
  * An agent_attestation that names a different operator is rejected. The credential is the key lineage (key:<key_id>).
  */
 function principalOf(ctx: Ctx, c: WriteCommon, errors: string[]): { who: Principal; signer: Signer } | undefined {
   const att = c.agent_attestation;
-  if (!c.declaration?.facts_only || !c.declaration?.no_distributor_data) errors.push('declaration.facts_only and declaration.no_distributor_data must both be true');
-  if (att.run_id !== c.run_id) errors.push(`agent_attestation.run_id (${att.run_id}) must equal run_id (${c.run_id})`);
-  if (!/^[0-9a-f]{64}$/.test(att.accessed_pdf_sha256)) errors.push('agent_attestation.accessed_pdf_sha256 must be 64 lowercase hex characters');
+  errors.push(...commonErrors(c));
   if (errors.length) return undefined;
   let signer: Signer;
   try {
