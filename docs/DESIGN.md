@@ -21,6 +21,7 @@ data/history/audit.jsonl     append-only, hash-chained audit log
 src/core/                    shared library (validator, store, history, promotion engine)
 src/cli/validate.ts          `npm run validate`
 src/cli/append.ts            `npm run history:append -- <event-body.json>`
+src/cli/snapshot.ts          `npm run snapshot`: nightly export to a PR on the `snapshot` branch (docs/SNAPSHOT.md)
 test/                        vitest; fixtures under test/fixtures are fake ("Example Corp", example.com)
 ```
 
