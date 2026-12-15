@@ -1,6 +1,6 @@
 # SysML delta for the desk (not applied)
 
-PR: Dispute clear, `resolve_dispute`. The repo copy `sysml/datumleaf.sysml` is NOT edited here; the SysMLEdge desk is the source of truth and the Keeper stages this delta there. Until it is applied, the vocab check in `src/core/validate.ts` tolerates a missing `ResolutionKind` enum; once applied, the enum must equal `RESOLUTION_KINDS` in `src/core/promotion.ts`.
+PR: Dispute clear, `resolve_dispute`. The repo copy `sysml-models/models/datumleaf.sysml` is NOT edited here; the SysMLEdge desk is the source of truth and the Keeper stages this delta there. Until it is applied, the vocab check in `src/core/validate.ts` tolerates a missing `ResolutionKind` enum; once applied, the enum must equal `RESOLUTION_KINDS` in `src/core/promotion.ts`.
 
 ```diff
 @@ -171,6 +171,22 @@ package Datumleaf {
