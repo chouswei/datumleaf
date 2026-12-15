@@ -165,4 +165,39 @@ describe('validator', () => {
     writeFileSync(tmp, text.replace(/(enum def PowerMonitorParameter\s*\{)/, '$1 cmrr_current; shunt_offset_current;'));
     expect(validateVocab(loadStore(PACKAGE_ROOT), { sysmlPath: tmp }).filter((i) => /pending desk delta/.test(i.message))).toEqual([]);
   });
+
+  it('warns that a pending desk literal entry is stale once the model has the literal', async () => {
+    const { validateVocab } = await import('../src/core/index.js');
+    const stale = (o: Parameters<typeof validateVocab>[1] = {}) =>
+      validateVocab(loadStore(PACKAGE_ROOT), o).filter((i) => /PENDING_DESK_LITERALS entry/.test(i.message));
+    // today neither literal is in the export, so no entry is stale
+    expect(stale()).toEqual([]);
+    const text = readFileSync(path.join(PACKAGE_ROOT, 'sysml-models/models/datumleaf.sysml'), 'utf8');
+    const tmp = path.join(mkdtempSync(path.join(tmpdir(), 'dl-')), 'm.sysml');
+    dirs.push(path.dirname(tmp));
+    writeFileSync(tmp, text.replace(/(enum def PowerMonitorParameter\s*\{)/, '$1 cmrr_current; shunt_offset_current;'));
+    const issues = stale({ sysmlPath: tmp });
+    expect(issues.every((i) => i.severity === 'warning')).toBe(true);
+    const w = issues.map((i) => i.message).join('\n');
+    expect(w).toMatch(/PowerMonitorParameter\.cmrr_current is stale/);
+    expect(w).toMatch(/PowerMonitorParameter\.shunt_offset_current is stale/);
+    expect(validateVocab(loadStore(PACKAGE_ROOT), { sysmlPath: tmp }).filter((i) => i.severity === 'error')).toEqual([]);
+  });
+
+  it('warns about a pending desk literal entry that names no vocabulary entry', async () => {
+    const { validateVocab } = await import('../src/core/index.js');
+    const pendingDeskLiterals = {
+      PowerMonitorParameter: ['cmrr_current', 'shunt_offset_current', 'gain_error'],
+      NoSuchParameter: ['x'],
+    };
+    const issues = validateVocab(loadStore(PACKAGE_ROOT), { pendingDeskLiterals }).filter((i) => /PENDING_DESK_LITERALS entry/.test(i.message));
+    expect(issues.every((i) => i.severity === 'warning')).toBe(true);
+    const w = issues.map((i) => i.message).join('\n');
+    expect(w).toMatch(/PowerMonitorParameter\.gain_error names no vocab entry pm\.gain_error/);
+    expect(w).toMatch(/NoSuchParameter is not a vocabulary enum/);
+    expect(w).not.toMatch(/cmrr_current|shunt_offset_current/);
+    // an entry for another enum whose literal the model already has is stale
+    const other = validateVocab(loadStore(PACKAGE_ROOT), { pendingDeskLiterals: { AdcParameter: ['gain_error'] } });
+    expect(other.some((i) => i.severity === 'warning' && /AdcParameter\.gain_error is stale/.test(i.message))).toBe(true);
+  });
 });
