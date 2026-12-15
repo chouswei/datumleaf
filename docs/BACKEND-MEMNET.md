@@ -84,7 +84,7 @@ At startup the registry is empty: sessions are rebuilt lazily on first use, or e
 
 ## 7. Git, D1, hosting
 
-- **Git snapshot**: still a nightly PR to `snapshot`, same layout as today, with per-operator attribution in trailers. It is the public CC0 copy and the rebuild source (`datumleaf rebuild`, which does not exist yet). CI replays the exported events against the exported data, which it already does.
+- **Git snapshot**: still a nightly PR to `snapshot`, same layout as today, with per-operator attribution in trailers. It is the public CC0 copy and the rebuild source (`datumleaf rebuild`, which does not exist yet). CI replays the exported events against the exported data, which it already does. Built in #22 (`npm run snapshot`, `docs/SNAPSHOT.md`); scheduling it is deployment work.
 - **D1**: dropped. Nothing was built on it. The service keeps its store behind a small interface (`StorePort`, a later PR) so the git store and the MemNet store run one test suite and another store could be added.
 - **Hosting (decided 2026-12-13, owner card t14s4): droplet plus Pi over Tailscale.** The Datumleaf MCP server and API run on the DigitalOcean droplet. The MemNet engine runs on a Pi and is reached over Tailscale only, never exposed publicly. **Pi host to be chosen with Devicor**; it must **not** be the InstruMeasure lab Pi (Rpi5Syson). A **dedicated** `memnet serve` for Datumleaf, gateway bound to a tailnet address (`100.64.0.0/10`), one credential kept as a hash. Deploy, DNS, secrets and the Tailscale ACL go through Devicor on the owner's yes. Nothing is deployed now.
 

@@ -28,6 +28,7 @@
     "validate": "tsx src/cli/validate.ts",
     "keygen": "tsx src/cli/keygen.ts",
     "history:append": "tsx src/cli/append.ts",
+    "snapshot": "tsx src/cli/snapshot.ts",
     "build": "tsc -p tsconfig.build.json && node -e \"require('fs').chmodSync('dist/server/index.js',0o755)\""
   },
   "dependencies": {
