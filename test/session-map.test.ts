@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT, loadStore } from '../src/core/index.js';
-import { SessionMap, partIdFromPath, rebuildMapFromGit } from '../src/service/session-map.js';
+import { STALE_TEMP_MS, SessionMap, partIdFromPath, rebuildMapFromGit } from '../src/service/session-map.js';
 import { sh } from './fixtures/store.js';
 
 const AT = new Date('2026-12-15T00:00:00.000Z');
@@ -99,11 +100,81 @@ describe('session map', () => {
     expect(crashing.get('ti.ref50')?.session_id).toBe('mn_0123abcd');
     expect(crashing.get('adi.adr435')).toBeUndefined();
 
+    // A crashed writer's temp files are stale once they pass STALE_TEMP_MS (here the "crashed" writer is this
+    // process, which is still alive, so only their age marks them stale).
+    const old = new Date(Date.now() - STALE_TEMP_MS - 60_000);
+    for (const n of readdirSync(path.dirname(file))) if (n.endsWith('.tmp')) utimesSync(path.join(path.dirname(file), n), old, old);
+
     // After the "restart" the old map loads and the leftover temp files are removed.
     const restarted = SessionMap.open(file);
     expect(restarted.loadProblem).toBeUndefined();
     expect(restarted.get('ti.ref50')?.session_id).toBe('mn_0123abcd');
     expect(readdirSync(path.dirname(file))).toEqual(['session-map.json']);
+  });
+
+  it('replaces the map file by rename, never by writing it in place', async () => {
+    const file = tmpFile();
+    const map = SessionMap.open(file, { now });
+    await map.set('ti.ref50', 'mn_0123abcd', 12);
+    const before = readFileSync(file, 'utf8');
+    const inodeBefore = statSync(file).ino;
+    // A second name for the old file. A rename swaps in a new file and leaves this one as it was; a write in place
+    // (truncate, or open with 'w') changes the shared inode, so this name would show the new content.
+    const oldLink = path.join(path.dirname(path.dirname(file)), 'old-map-link.json');
+    linkSync(file, oldLink);
+
+    await map.set('adi.adr435', 'mn_deadbeef', 3);
+
+    expect(readFileSync(oldLink, 'utf8')).toBe(before);
+    expect(statSync(file).ino).not.toBe(inodeBefore);
+    expect(JSON.parse(readFileSync(file, 'utf8')).parts['adi.adr435'].session_id).toBe('mn_deadbeef');
+  });
+
+  it('does not break a write in progress when the map is opened again', async () => {
+    const file = tmpFile();
+    const map = SessionMap.open(file, { now });
+    await map.set('ti.ref50', 'mn_0123abcd', 12);
+
+    let reopened: SessionMap | undefined;
+    const writer = SessionMap.open(file, {
+      now,
+      beforeRename: (temp) => {
+        // Between the temp write and the rename, a second open of the same file must leave the temp file alone.
+        reopened = SessionMap.open(file);
+        expect(existsSync(temp)).toBe(true);
+      },
+    });
+    await writer.set('adi.adr435', 'mn_deadbeef', 3);
+
+    expect(reopened?.get('ti.ref50')?.session_id).toBe('mn_0123abcd');
+    expect(SessionMap.open(file).get('adi.adr435')?.session_id).toBe('mn_deadbeef');
+    expect(readdirSync(path.dirname(file))).toEqual(['session-map.json']);
+  });
+
+  it('removes only stale temp files on open', () => {
+    const file = tmpFile();
+    const dir = path.dirname(file);
+    mkdirSync(dir, { recursive: true });
+    const deadPid = spawnSync(process.execPath, ['-e', '']).pid;
+    const temp = (pid: number | string, tag: string) => {
+      const p = path.join(dir, `.session-map.json.${pid}.${tag}.tmp`);
+      writeFileSync(p, '{}');
+      return p;
+    };
+    const live = temp(process.pid, 'aaaa0001'); // a write in progress in this process
+    const dead = temp(deadPid, 'aaaa0002'); // its writer has exited
+    const oldLive = temp(process.pid, 'aaaa0003'); // a live pid, but far too old to be a write in progress
+    const old = new Date(Date.now() - STALE_TEMP_MS - 60_000);
+    utimesSync(oldLive, old, old);
+    const other = path.join(dir, 'unrelated.tmp');
+    writeFileSync(other, 'x');
+
+    SessionMap.open(file);
+
+    expect(existsSync(live)).toBe(true);
+    expect(existsSync(dead)).toBe(false);
+    expect(existsSync(oldLive)).toBe(false);
+    expect(existsSync(other)).toBe(true);
   });
 
   it('gives an empty map, without throwing, for a corrupt file, and the next write replaces it', async () => {
