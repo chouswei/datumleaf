@@ -1,5 +1,7 @@
 {
   "_comment": "Granted by a maintainer after a track record. Operator ids are proven by ed25519 signatures (config/operators.json); a role here applies to the operator of the signing key.",
-  "maintainers": [],
+  "maintainers": [
+    "op-chouswei-local"
+  ],
   "trusted_operators": []
 }
