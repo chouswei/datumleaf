@@ -1,6 +1,6 @@
 import {
-  STATE_ORDER, confidenceOf, currentVersion, loadStore, relClose, replay, stateView,
-  type ParamDef, type PartFile, type ReplayResult, type Source, type SpecRecord, type State, type Store, type UnitTable,
+  STATE_ORDER, confidenceOf, currentVersion, loadConfig, relClose, replay, stateView,
+  type ParamDef, type PartFile, type ReplayResult, type Source, type SpecRecord, type State, type Store, type StorePort, type UnitTable,
 } from '../core/index.js';
 
 /** A loaded store plus its replayed history. Built fresh for every tool call so the server never serves stale data. */
@@ -18,8 +18,10 @@ export function viewOf(store: Store): View {
   return { store, R, sources };
 }
 
-export function loadView(root: string): View {
-  return viewOf(loadStore(root));
+/** Config from the data root, data from the store (one snapshot, so a call never sees half a write). */
+export async function loadView(ctx: { root: string; store: StorePort }): Promise<View> {
+  const config = loadConfig(ctx.root);
+  return viewOf({ root: ctx.root, ...config, ...(await ctx.store.snapshot()) });
 }
 
 export class ToolError extends Error {}

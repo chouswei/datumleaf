@@ -35,7 +35,7 @@ const common = {
 };
 const filter = z.object({ parameter: z.string(), op: z.enum(['<', '<=', '>', '>=', '=']), value: z.number(), unit: z.string(), stat: stat.optional().describe('default: max for < and <=, min for > and >=') });
 
-type Handler<A> = (a: A) => Json;
+type Handler<A> = (a: A) => Json | Promise<Json>;
 
 function respond(out: Json) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(out, null, 2) }], ...(out.ok === false || out.error ? { isError: true } : {}) };
@@ -44,7 +44,7 @@ function respond(out: Json) {
 function guard<A>(f: Handler<A>) {
   return async (a: A) => {
     try {
-      return respond(f(a));
+      return respond(await f(a));
     } catch (e) {
       if (e instanceof ToolError) return respond({ ok: false, error: e.message });
       return respond({ ok: false, error: `internal error: ${(e as Error).message}` });
@@ -53,9 +53,10 @@ function guard<A>(f: Handler<A>) {
 }
 
 /** Adds the check verdict, independence result and tally to a check_record envelope. */
-function withCheck(ctx: Ctx, env: Envelope, specId: string): Json {
+async function withCheck(ctx: Ctx, pending: Promise<Envelope>, specId: string): Promise<Json> {
+  const env = await pending;
   if (!env.ok || env.audit_id === null) return env;
-  const v = loadView(ctx.root);
+  const v = await loadView(ctx);
   const cur = currentVersion(v.R, specId);
   const c = cur && v.R.versions.get(specId)!.flatMap((x) => x.checks).find((x) => x.seq === env.audit_id);
   const ver = c ? v.R.versions.get(specId)!.find((x) => x.checks.includes(c))! : undefined;
@@ -68,9 +69,9 @@ function withCheck(ctx: Ctx, env: Envelope, specId: string): Json {
 }
 
 export function registerTools(server: McpServer, ctx: Ctx): void {
-  const read = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (v: ReturnType<typeof loadView>, a: z.infer<z.ZodObject<S>>) => Json) =>
-    server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: true, openWorldHint: false } }, guard((a: z.infer<z.ZodObject<S>>) => f(loadView(ctx.root), a)) as any);
-  const writeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (a: any) => Json) =>
+  const read = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (v: Awaited<ReturnType<typeof loadView>>, a: z.infer<z.ZodObject<S>>) => Json) =>
+    server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: true, openWorldHint: false } }, guard(async (a: z.infer<z.ZodObject<S>>) => f(await loadView(ctx), a)) as any);
+  const writeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (a: any) => Json | Promise<Json>) =>
     server.registerTool(name, { description, inputSchema: { ...shape, ...common }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } }, guard(f) as any);
 
   read('resolve_part', 'Resolve an MPN or family to the part: family, grade, variant, orderable-to-grade map with its source, coverage flags. A part shell with no source returns "not covered". The `related` block names the pcbparts calls to make next.',
