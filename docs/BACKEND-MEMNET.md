@@ -184,7 +184,7 @@ Rows per session are unchanged (91 to 171).
 | 4 | Hosting, secrets, DNS, Tailscale ACL, backups: Devicor, each on the owner's yes |
 | 5 | Moderation tools, red-team, launch on the owner's go |
 
-The SysML model lives on the SysMLEdge desk; `Backend` and `StorePort` are staged there after approval, not edited in `sysml/`.
+The SysML model lives on the SysMLEdge desk; `Backend` and `StorePort` are staged there after approval, not edited in `sysml-models/`.
 
 ## Sources read
 

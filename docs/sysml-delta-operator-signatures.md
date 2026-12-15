@@ -1,6 +1,6 @@
 # SysML delta for the desk (not applied)
 
-`sysml/datumleaf.sysml` is an export backup; the SysMLEdge desk is the source of truth. This PR does **not** edit it. The Keeper stages the delta below on the desk. No code check compares these elements against the repo copy, so CI does not depend on the delta being applied.
+`sysml-models/models/datumleaf.sysml` is an export backup; the SysMLEdge desk is the source of truth. This PR does **not** edit it. The Keeper stages the delta below on the desk. No code check compares these elements against the repo copy, so CI does not depend on the delta being applied.
 
 Element names follow the existing model's style (attributes on the event parts, `part def` for registry entries). Adjust names to the desk's current spelling when staging.
 
