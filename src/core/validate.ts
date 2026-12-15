@@ -19,6 +19,18 @@ export interface ValidateOptions {
   skipSysml?: boolean;
 }
 
+/** the SysML model is the export backup of the SysMLEdge desk `datumleaf`; PRs never edit it */
+export const SYSML_REL = 'sysml-models/models/datumleaf.sysml';
+
+/**
+ * Vocabulary entries whose SysML literal is not yet on the desk (docs/sysml-delta-data-v02-vocab.md).
+ * Tolerated with a warning, like ResolutionKind below, until staged on the desk and re-exported.
+ * Remove an entry once the export contains the literal.
+ */
+export const PENDING_DESK_LITERALS: Record<string, string[]> = {
+  PowerMonitorParameter: ['cmrr_current', 'shunt_offset_current'],
+};
+
 const AUDIT = 'data/history/audit.jsonl';
 const SPEC_HASH_LEN = 6;
 
@@ -219,13 +231,13 @@ export function validateVocab(store: Store, opts: ValidateOptions = {}): Issue[]
     if (p.scales_with && p.dimension !== 'dimensionless') e(`${p.id}: ratiometric parameters must be dimensionless`);
   }
   if (opts.skipSysml) return out;
-  const sysmlPath = opts.sysmlPath ?? path.join(PACKAGE_ROOT, 'sysml', 'datumleaf.sysml');
+  const sysmlPath = opts.sysmlPath ?? path.join(PACKAGE_ROOT, SYSML_REL);
   if (!existsSync(sysmlPath)) {
-    out.push({ severity: 'error', file: 'sysml/datumleaf.sysml', message: 'SysML model is missing' });
+    out.push({ severity: 'error', file: SYSML_REL, message: 'SysML model is missing' });
     return out;
   }
   const enums = parseSysmlEnums(readFileSync(sysmlPath, 'utf8'));
-  const sf = 'sysml/datumleaf.sysml';
+  const sf = SYSML_REL;
   for (const [domain, enumName] of Object.entries(DOMAIN_ENUM)) {
     const lits = enums.get(enumName);
     const names = [...store.params.values()].filter((p) => p.domain === domain).map((p) => p.name);
@@ -233,7 +245,14 @@ export function validateVocab(store: Store, opts: ValidateOptions = {}): Issue[]
       out.push({ severity: 'error', file: sf, message: `enum def ${enumName} is missing` });
       continue;
     }
-    for (const n of names) if (!lits.includes(n)) out.push({ severity: 'error', file: sf, message: `${enumName} lacks literal ${n} (vocab has ${domain}.${n})` });
+    for (const n of names) {
+      if (lits.includes(n)) continue;
+      if (PENDING_DESK_LITERALS[enumName]?.includes(n)) {
+        out.push({ severity: 'warning', file: sf, message: `${enumName} lacks literal ${n} (vocab has ${domain}.${n}): pending desk delta; stage it on the SysMLEdge desk and re-export (docs/sysml-delta-data-v02-vocab.md)` });
+        continue;
+      }
+      out.push({ severity: 'error', file: sf, message: `${enumName} lacks literal ${n} (vocab has ${domain}.${n})` });
+    }
     for (const l of lits) if (!names.includes(l)) out.push({ severity: 'error', file: sf, message: `${enumName} literal ${l} has no vocab entry ${domain}.${l}` });
   }
   const common = JSON.parse(readFileSync(path.join(SCHEMA_DIR, 'common.schema.json'), 'utf8')).$defs;

@@ -1,5 +1,5 @@
 {
- "_comment": "Controlled parameter vocabulary. id is <domain>.<name>; the SysML enum literals in sysml/datumleaf.sysml are exactly these names per domain. dimension must equal the dimension of every allowed unit in vocab/units.json. scales_with marks ratiometric parameters. measures lists allowed values.measure (rms or pp are not part of the unit).",
+ "_comment": "Controlled parameter vocabulary. id is <domain>.<name>; the SysML enum literals in sysml-models/models/datumleaf.sysml are exactly these names per domain. dimension must equal the dimension of every allowed unit in vocab/units.json. scales_with marks ratiometric parameters. measures lists allowed values.measure (rms or pp are not part of the unit).",
  "parameters": [
   {
    "id": "common.supply_voltage",

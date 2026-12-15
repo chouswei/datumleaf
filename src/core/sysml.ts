@@ -1,4 +1,4 @@
-/** Minimal reader for `enum def Name { a; b; }` blocks in the SysML source of truth. */
+/** Minimal reader for `enum def Name { a; b; }` blocks in the exported SysML model (sysml-models/). */
 export function parseSysmlEnums(text: string): Map<string, string[]> {
   const noComments = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   const out = new Map<string, string[]>();
