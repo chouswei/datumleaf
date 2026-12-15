@@ -17,6 +17,8 @@ export interface ValidateOptions {
   sysmlPath?: string;
   /** skip the SysML <-> vocabulary check (tests with synthetic stores) */
   skipSysml?: boolean;
+  /** override PENDING_DESK_LITERALS, for tests only */
+  pendingDeskLiterals?: Record<string, string[]>;
 }
 
 /** the SysML model is the export backup of the SysMLEdge desk `datumleaf`; PRs never edit it */
@@ -25,7 +27,8 @@ export const SYSML_REL = 'sysml-models/models/datumleaf.sysml';
 /**
  * Vocabulary entries whose SysML literal is not yet on the desk (docs/sysml-delta-data-v02-vocab.md).
  * Tolerated with a warning, like ResolutionKind below, until staged on the desk and re-exported.
- * Remove an entry once the export contains the literal.
+ * Remove an entry once the export contains the literal; the validator warns when an entry is
+ * already in the export or names no vocabulary entry for that enum.
  */
 export const PENDING_DESK_LITERALS: Record<string, string[]> = {
   PowerMonitorParameter: ['cmrr_current', 'shunt_offset_current'],
@@ -238,6 +241,8 @@ export function validateVocab(store: Store, opts: ValidateOptions = {}): Issue[]
   }
   const enums = parseSysmlEnums(readFileSync(sysmlPath, 'utf8'));
   const sf = SYSML_REL;
+  const pending = opts.pendingDeskLiterals ?? PENDING_DESK_LITERALS;
+  out.push(...stalePendingLiterals(store, enums, pending));
   for (const [domain, enumName] of Object.entries(DOMAIN_ENUM)) {
     const lits = enums.get(enumName);
     const names = [...store.params.values()].filter((p) => p.domain === domain).map((p) => p.name);
@@ -247,7 +252,7 @@ export function validateVocab(store: Store, opts: ValidateOptions = {}): Issue[]
     }
     for (const n of names) {
       if (lits.includes(n)) continue;
-      if (PENDING_DESK_LITERALS[enumName]?.includes(n)) {
+      if (pending[enumName]?.includes(n)) {
         out.push({ severity: 'warning', file: sf, message: `${enumName} lacks literal ${n} (vocab has ${domain}.${n}): pending desk delta; stage it on the SysMLEdge desk and re-export (docs/sysml-delta-data-v02-vocab.md)` });
         continue;
       }
@@ -267,6 +272,30 @@ export function validateVocab(store: Store, opts: ValidateOptions = {}): Issue[]
     // ResolutionKind reaches the SysML model through the desk (docs/sysml-delta-resolve-dispute.md); until then its absence is tolerated.
     if (en === 'ResolutionKind' && !enums.has(en)) continue;
     if (lits.join(',') !== expect.join(',')) out.push({ severity: 'error', file: sf, message: `enum def ${en} (${lits.join(',')}) differs from the schema/code vocabulary (${expect.join(',')})` });
+  }
+  return out;
+}
+
+/**
+ * Warn about PENDING_DESK_LITERALS entries that no longer do anything: the literal is already in the
+ * exported model (the entry can be removed), or the entry names no vocabulary entry for that enum (it is wrong).
+ */
+export function stalePendingLiterals(store: Store, enums: Map<string, string[]>, pending: Record<string, string[]>): Issue[] {
+  const out: Issue[] = [];
+  const w = (message: string) => out.push({ severity: 'warning', file: SYSML_REL, message });
+  const domainOf = new Map(Object.entries(DOMAIN_ENUM).map(([d, e]) => [e, d]));
+  for (const [enumName, lits] of Object.entries(pending)) {
+    const domain = domainOf.get(enumName);
+    if (!domain) {
+      w(`PENDING_DESK_LITERALS entry ${enumName} is not a vocabulary enum (${Object.values(DOMAIN_ENUM).join(', ')}); fix or remove it in src/core/validate.ts`);
+      continue;
+    }
+    const names = new Set([...store.params.values()].filter((p) => p.domain === domain).map((p) => p.name));
+    const inModel = new Set(enums.get(enumName) ?? []);
+    for (const l of lits) {
+      if (!names.has(l)) w(`PENDING_DESK_LITERALS entry ${enumName}.${l} names no vocab entry ${domain}.${l}; fix or remove it in src/core/validate.ts`);
+      else if (inModel.has(l)) w(`PENDING_DESK_LITERALS entry ${enumName}.${l} is stale: the SysML model now has the literal; remove it from src/core/validate.ts`);
+    }
   }
   return out;
 }
