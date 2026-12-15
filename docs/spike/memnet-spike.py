@@ -3,7 +3,7 @@
 Needs memnet on PATH and MEMNET_* env (see env.sh). Reads data/ and the audit log from a checkout."""
 import base64, json, os, re, subprocess, sys, time
 ROOT = os.environ.get("DL_ROOT", ".")   # a datumleaf checkout
-REG = "/tmp/dl-spike/registry.json"   # part_id -> session id (service-side, rebuildable)
+REG = os.environ.get("DL_SPIKE_DIR", "/tmp/dl-spike") + "/registry.json"   # part_id -> session id (service-side, rebuildable)
 PART_MAP = ["SCHEMA PART ; fields=part_id mfr family category coverage",
  "SCHEMA REC ; fields=spec_id version state disputed param_id grade typ_si min_si max_si unit_si sha256 pdf_page rec_b64",
  "SCHEMA EVT ; fields=seq type ts key_id hash prev_hash ev_b64",
@@ -26,7 +26,7 @@ def num(x):
     return "null" if x is None else format(Decimal(repr(x)), "f")
 
 def open_session(lines, ttl=60):
-    mf = "/tmp/dl-spike/map-%d.txt" % os.getpid()
+    mf = os.environ.get("DL_SPIKE_DIR", "/tmp/dl-spike") + "/map-%d.txt" % os.getpid()
     open(mf, "w").write("\n".join(lines) + "\n")
     rc, o, e, dt = mn(["session", "open", "--map-file", mf, "--ttl", str(ttl)])
     m = re.search(r"MEMNET_SESSION=(mn_\w+)", e)
@@ -34,7 +34,8 @@ def open_session(lines, ttl=60):
     return m.group(1)
 
 def mutate(sid, lines):
-    rc, o, e, dt = mn(["mutate", "--session", sid, "--stdin"], "\n".join(lines) + "\n")
+    extra = ["--durable"] if os.environ.get("SPIKE_DURABLE") == "1" else []
+    rc, o, e, dt = mn(["mutate", "--session", sid, "--stdin"] + extra, "\n".join(lines) + "\n")
     return rc, o, e, dt
 
 def audit():
@@ -133,7 +134,7 @@ if __name__ == "__main__" and sys.argv[1] == "cas":
     [t.start() for t in ts]; [t.join() for t in ts]
     print("3 concurrent writers same expected:", sorted(res), "head", head(sid), "rows", rows_of(sid))
 
-ACK = "/tmp/dl-spike/acked.json"
+ACK = os.environ.get("DL_SPIKE_DIR", "/tmp/dl-spike") + "/acked.json"
 def cmd_write(n):
     reg = json.load(open(REG)); acked = {}
     for pid, sid in reg.items():

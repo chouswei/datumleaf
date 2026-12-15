@@ -1,6 +1,6 @@
 # Datumleaf backend on MemNet (design)
 
-Status: **design, with a local spike**. Nothing is built or deployed. Updated 2026-12-13 after the owner's decisions: t14u (10:21 Taipei) "Use the memnet service as the engine, each part a session"; t14s4 (hosting and D7); t15u "Wiki means everyone can edit." This replaces the Cloudflare D1 live store of SCOPE rev 3 (sections 8.4, 10.3, 10.5; the scope file is on the keeper's box, not in this repo).
+Status: **design, with a local spike**. Nothing is built or deployed. Updated 2026-12-13 after the owner's decisions: t14u (10:21 Taipei) "Use the memnet service as the engine, each part a session"; t14s4 (hosting and D7); t15u "Wiki means everyone can edit." Updated 2026-12-15 with the MemNet 0.22.x findings (owner go, 2026-12-15). This replaces the Cloudflare D1 live store of SCOPE rev 3 (sections 8.4, 10.3, 10.5; the scope file is on the keeper's box, not in this repo).
 
 Labels: **[read]** = read in a cited file. **[measured]** = printed by the spike (section 8). **[guess]** = my judgement, not measured.
 
@@ -17,8 +17,9 @@ Labels: **[read]** = read in a cited file. **[measured]** = printed by the spike
 - **Atelier runs on SQLite in production.** MemNet is its design target only; its cutover is gated on MN-DURABLE, MN-ATOMIC, MN-AUTHZ, MN-GQL-READ and MN-CAPACITY (per the Atelier Keeper, 2026-12-13). [read: atelier `docs/memnet-single-store/design.md`] Datumleaf copies Atelier's shape (service, then the MemNet product gateway on loopback or tailnet, then MemNet), not a running system. This spike is evidence for Datumleaf, not a substitute for those gates.
 - **TTL, verified.** The default session TTL is **60 minutes** (`config.py` `default_ttl_minutes`, `MEMNET_SESSION_TTL_MINUTES`, memnet-llm 0.21.4). It slides on every access, and the allowed range is 1 to 1440 minutes (`session.py` `_slide_expiry`, `bad_ttl`). [read] In the spike, sessions opened without `--ttl` listed 59 minutes left seconds later. An idle part is gone within 24 hours at most.
 - **Session ids are minted** by MemNet as `mn_` plus 8 hex digits; the caller cannot choose one (`session.py`). [read] So the "stable id" is the **part id** (`ti.ref50`, manufacturer slug plus family slug, as today) and the service keeps a registry `part id -> current session id`. Clients never see session ids. If you want true caller-chosen ids, that is a MemNet change to ask its owner for.
-- **MemNet is working memory, not a database.** Durability is by snapshot (section 8 shows what survives a crash). The MemNet docs say "never one session per part or requirement" for Model Snap, so this use is outside its stated doctrine. [read: `docs/cap-contract.md`]
-- MemNet has **no identity and no revision field**. Its ACL is off by default and session tokens are not shipped. [read: `docs/extras/memnet-security-multi-agent.md`] All authorisation, and the ifRev check, live in the service.
+- **MemNet versions.** The spike of 2026-12-13 used 0.21.4. Since then 0.21.5 (durable writes, reload on use), 0.22.0 and 0.22.1 are released, and fixes #343, #344 and #346 are merged on master but not released (section 8a). [read: MemNet CHANGELOG; PRs #314, #338, #343, #344, #346]
+- **MemNet is working memory, not a database.** Durability is by snapshot (section 8 shows what survives a crash). The MemNet docs say "never one session per part or requirement" for Model Snap, so this use is outside its stated doctrine. Since 0.22.0 a durable configuration exists: the server runs with `MEMNET_PERSIST=full`, `MEMNET_SAVE_ON_EXPIRE=1` and `MEMNET_RELOAD_EXPIRED=1`, and every write that must survive is `mutate --durable` (MCP `durable=true`), which replies only once the write is on disk. A plain `mutate` is still applied in RAM only. [read: MemNet CHANGELOG 0.21.5; /workspace/memnet-gates-20261214/RESULT.md] [read: `docs/cap-contract.md`]
+- MemNet has **no identity and no revision field** (no ifRev). Its ACL is off by default and session tokens are not shipped. [read: `docs/extras/memnet-security-multi-agent.md`] All authorisation, and the ifRev check, live in the service.
 - MemNet is MIT, with GraphGlot (Apache-2.0) as a dependency, reached over a gateway, not linked. No conflict seen; it stays on the lawyer list. [read: `LICENSE`, `NOTICE`]
 
 ## 3. Architecture
@@ -68,11 +69,13 @@ No edges inside a part session: everything in the session belongs to the part, a
 
 **A write**: take the part lock, allocate the next global seq and `prev_hash` in the service, verify the contributor's signature over the prepared event, append the event to the journal and fsync, then one MemNet batch to the part session: create the `EVT` and `REC` nodes and set `HEAD`, guarded by `MATCH (h:HEAD {last_seq: <expected>}) SET ...`. The expected value is the **part's ifRev**. MemNet has no ifRev itself; this is it. A stale value makes the whole batch fail and nothing is written [measured]. Writes to different parts only share the seq allocator, which is in memory. The service is a single process, so the lock does most of the work and the guard is the second line (retries, a second process). Who signs is in section 7a.
 
+**Where the guard lives (split of work).** The Datumleaf API on the droplet is the **only writer** to MemNet. It owns the write guard: a queue for each part, so writes to one part run one at a time, plus a revision check against the journal, which is the last applied seq compared inside the write batch. That batch uses MemNet's conditional writes (`MATCH ... WHERE` with `SET`), which passed 15 of 15 two-writer runs in the gates rerun on 0.22.0. MemNet has no ifRev of its own. The API also owns access control: contributor signatures and roles (section 7a). MemNet is reachable only over Tailscale, and only from the API, so it needs no per-user authorisation of its own. We keep the part-number to `mn_` session-id map, and it is rebuildable from git plus the journal. Pi sizing (about 1 GB of RAM per 1,000 parts), the install and the TCP transport are deploy work for us and Devicor. [read: gates RESULT 2026-12-14, MN-ATOMIC]
+
 ## 6. Reload on miss (the explicit path)
 
 1. A request for part P looks up P in the registry. No entry, or a MemNet error `session_not_found` or `session_expired`, means a miss.
 2. Under the part lock (so two requests never rebuild twice):
-   a. If MemNet says `snap_available` (save-on-expire wrote a file), run `session load --session <sid>`: same id, same rows [measured].
+   a. If MemNet says `snap_available` (save-on-expire wrote a file), run `session load --session <sid>`: same id, same rows [measured]. With `MEMNET_RELOAD_EXPIRED=1` (0.21.5 and later) MemNet does this by itself on the next use and keeps the same id, so the registry entry stays valid [measured on 0.22.0 and master].
    b. Otherwise rebuild: read P's file and events from the local checkout of the latest `snapshot` branch, open a new session, load the nodes in one batch, then **replay the journal for P with seq above the snapshot's last seq for P**. Record the new session id in the registry.
 3. Check `HEAD.last_seq` equals the last journal seq for P. If not, refuse with a retry error. Never serve a half-built part.
 4. Retry the original request once.
@@ -87,7 +90,7 @@ At startup the registry is empty: sessions are rebuilt lazily on first use, or e
 
 Consequences of this hosting:
 
-1. **Tailnet latency [estimate, not measured].** The spike ran through the CLI on one machine: each call took roughly 8 to 20 ms, mostly process start-up [derived: 0.7 to 1.5 s per part load over about 90 to 170 CLI calls]. A hosted service uses one persistent connection, so per call the engine itself should cost a few milliseconds [guess]. A part read needs 1 to 3 round trips (limits or head, find, pin_map); a write needs 2 to 3 (head, one batch, sometimes a second). Add one tailnet round trip each: about 1 to 5 ms on a direct Tailscale path, 20 to 100 ms if relayed [guess]. So a part read or write adds roughly 3 to 15 ms direct and 60 to 300 ms relayed [estimate]. Keep the direct path. A rebuild after a miss adds about 0.7 s per part, mostly load (0.14 s) and replay.
+1. **Tailnet latency [estimate, not measured].** The spike ran through the CLI on one machine: each call took roughly 8 to 20 ms, mostly process start-up [derived: 0.7 to 1.5 s per part load over about 90 to 170 CLI calls]. A hosted service uses one persistent connection, so per call the engine itself should cost a few milliseconds [guess]. A part read needs 1 to 3 round trips (limits or head, find, pin_map); a write needs 2 to 3 (head, one batch, sometimes a second). Add one tailnet round trip each: about 1 to 5 ms on a direct Tailscale path, 20 to 100 ms if relayed [guess]. So a part read or write adds roughly 3 to 15 ms direct and 60 to 300 ms relayed [estimate]. Keep the direct path. A rebuild after a miss adds about 0.7 s per part, mostly load (0.14 s) and replay. A durable write costs a little more than a plain one: on master, medians of 58 ms against 53 ms per CLI call for a small part session, mostly process start-up [measured].
 2. **Pi or tailnet down [choice: reads continue from git plus the journal; writes are refused].** The droplet keeps the local checkout of the latest `snapshot` branch and the journal, so it serves reads by replaying them (read-through), with a `degraded` marker in the reply. The answer is as fresh as the last nightly snapshot plus the journal, so at most about a day behind the engine for anything not in the journal. Writes are refused with a retryable error and nothing is appended. Why not queue: a queued write is not yet chained or checked against the part's ifRev, so it would either be acknowledged before it is safe or held for later; signed events also carry a `ts` that must not decrease along the chain, so a queue that drains later can invalidate signatures. Refusing keeps "acknowledged" equal to "journaled and applied". Reads are the common case and stay up. When the Pi returns, sessions are rebuilt on miss (section 6). [guess: exact wording of the degraded reply is for the build]
 3. **RAM headroom on a Pi.** About 1 MB per part, so about 1 GB per 1,000 parts [extrapolated from 16 sessions]. A 4 GB Pi would leave room for the OS and other services only up to a few thousand parts; an 8 GB Pi gives more. Idle parts leave RAM after the sliding TTL (up to 24 h), so the working set is smaller than the total. This is an open item (section 10).
 4. **Journal on the droplet.** The journal file lives on the droplet, next to the service, and is fsynced before a write is applied to MemNet. A rebuild uses git (the latest `snapshot` branch) plus the journal tail, so losing the Pi loses nothing. Losing the droplet disk loses the journal since the last nightly snapshot, so the journal needs an off-droplet copy [guess: part of Devicor's backup plan].
@@ -103,7 +106,7 @@ Consequences of this hosting:
 - **The operator key** (the service's own key) signs only **service-level events**, such as snapshot and rebuild markers. Those event types do not exist yet and need a schema change. The service never signs on behalf of a contributor. This is possible: the service does not need to hold contributor keys, because the signature binds `seq` and `prev_hash`, so a contributor signs a prepared event after the service assigns its place in the chain, and re-signs if that place was taken first. [guess]
 - **Trust comes from the states** `extracted`, `checked`, `verified`, reached through independent checks, not from who the editor is. A key proves who signed, not that the value is right.
 
-## 8. Spike results (throwaway MemNet 0.21.4 on this box, private socket, deleted afterwards)
+## 8. Spike results (throwaway MemNet 0.21.4 on this box, deleted afterwards)
 
 Data: main at c80a60c, the 8 TI parts (260 records, 268 events), loaded as 8 part sessions through the MemNet CLI. Scripts: `docs/spike/`. Numbers are from this box, a few runs each.
 
@@ -122,14 +125,40 @@ Data: main at c80a60c, the 8 TI parts (260 records, 268 events), loaded as 8 par
 | Session count | with `MEMNET_MAX_SESSIONS=3`, a 4th open **succeeded** and the oldest-touched session was evicted to a snapshot file. `cap-contract.md` says a hard refusal. Set the limit well above the part count |
 | Writing values | a number like `2e-05` is a parse error: write plain decimals. JSON text is stored exactly but `find` and `pin_map` re-render it, so the full record is stored as base64 |
 
-What this means: MemNet's own persistence loses acknowledged writes in every mode, so **the journal is required, not optional**. With it, every loss above is repaired by replay. Without it, they are real data loss.
+What this means: on 0.21.4 MemNet's own persistence lost acknowledged writes in every mode, so **the journal is required, not optional**. With it, every loss above is repaired by replay. Without it, they are real data loss. Section 8a shows what changed in 0.22.x.
+
+## 8a. MemNet 0.22.x: what changed, and a rerun (2026-12-14 and 2026-12-15)
+
+**Durability settings.** The recommended server settings are `MEMNET_PERSIST=full`, `MEMNET_SAVE_ON_EXPIRE=1` and `MEMNET_RELOAD_EXPIRED=1`, with every write sent as `mutate --durable`. With persist off, `--durable` is refused (`durable_unavailable|persist_off`) and nothing is written. If a durable save cannot be confirmed, the reply is `durable_failed`: the batch is in RAM but not on disk, so the service must treat that as a failure and replay from the journal. [read: CHANGELOG 0.21.5]
+
+**Rerun.** The spike scripts now use TCP on 127.0.0.1, because `memnet serve --ipc` was removed in 0.22.0. They ran in throwaway venvs and state dirs on free ports, with the same 8 TI parts from main c80a60c, against the released 0.22.1 and against master 446a70d. Each script kills only the pid it started.
+
+| Question | 0.22.1 [measured] | master 446a70d [measured] |
+|---|---|---|
+| Load time, 8 parts | 9.8 to 10.1 s | 9.7 to 12.5 s |
+| kill -9, default settings | 0 of 8 sessions survive | 0 of 8 survive |
+| kill -9, persist full, plain writes, 5 s later | 8 of 8 back; 3 of 8 missing the last 5 writes | 8 of 8 back; 3 of 8 missing the last 5 writes |
+| kill -9, persist full, `--durable` writes, killed right after | **8 of 8 kept every acknowledged write** | **8 of 8 kept every acknowledged write** |
+| Expiry, save-on-expire and reload on | not rerun | the expired part came back under its own id on the next access |
+| Session cap of 3 | not rerun | the 4th open evicted the oldest session to a snapshot |
+| Raised row cap (`MEMNET_MAX_ROWS_RAISED=50000`, `session set-limits --raise-rows`) | not rerun | the session's cap became 50,000 |
+
+Rows per session are unchanged (91 to 171).
+
+**What this changes for the design.** Durable writes remove the loss that made MemNet's own persistence untrustworthy, but the journal on the droplet stays. It is the record of the signed, chained events, it covers the case where the Pi or its disk is lost, and it is what a rebuild replays. Durable writes are an extra layer, not a replacement.
+
+**Raised row cap (0.22.1, #338, #337).** The operator may set `MEMNET_MAX_ROWS_RAISED`, and a session opts in with `session set-limits --raise-rows`. Other sessions keep the 5,000 default. A part with many records or a long event history can use it, and the byte cap should be raised in proportion. We do not need it for the first slice.
+
+**Fixes merged on master, not released.** #343 tests a kill during the expiry snapshot write, confirms the write is atomic (after a kill the file is the old snapshot or the complete new one) and removes leftover temp files; it closes #340. #344 speeds up snapshot decoding: 8 loads went from 1.05 s to 0.20 s in process, and from 1.75 s to 0.86 s through the CLI; it closes #342. The maintainer could not reproduce our 10 to 12 s, which fits our figure: it is the load of 8 parts through many CLI calls, not a snapshot load. #346 adds a bounded `gql_read` with `RETURN`, `count`, `ORDER BY`, a required `LIMIT` of 1 to 500 and property-to-property `WHERE`; it closes #341. That could serve `search_by_spec` inside one part session, but a search across parts still needs the catalog or the read index. [read: PR descriptions] **Datumleaf should pin a MemNet release that contains these three fixes.** No such release exists yet. The open follow-ups #347 to #351 do not block us.
+
+**Snapshot folder bound.** Since 0.21.5 the expire-snapshot folder is bounded by file count and bytes, and the oldest files are pruned (#322). An evicted or expired part can lose its snapshot that way, which is harmless because git plus the journal rebuild it.
 
 ## 9. Risks
 
 1. **Purpose mismatch** (working memory used as a store): contained by the journal and git, which make any session disposable.
 2. **One part per session**: 1,000 parts means about 1,000 sessions, about 1 GB of RAM [extrapolated, not tested] and a raised `MEMNET_MAX_SESSIONS`. Idle parts leave RAM after their TTL, so the working set is smaller.
 3. **Single instance, no high availability**; an outage falls back to a read-only snapshot. [guess]
-4. **Gates** shared with Atelier (atomicity, durability, capacity, authorisation) are not closed by this spike; another job is running them.
+4. **Gates** shared with Atelier: the rerun of 2026-12-14 on 0.22.0 reports MN-DURABLE passing with the durable settings, MN-ATOMIC passing with reduced scope, MN-GQL-READ and MN-CAPACITY partial, and MN-AUTHZ not tested (out of scope by an owner ruling). [read: gates RESULT]
 5. Spike limits: CLI latency, 8 parts, no catalog session, no network gateway, no load test.
 
 ## 10. Decisions and open items
@@ -162,4 +191,6 @@ The SysML model lives on the SysMLEdge desk; `Backend` and `StorePort` are stage
 - Datumleaf at main c80a60c: `docs/DESIGN.md` (sections 6, 7, 12, 13), `config/*.json`, `data/*`; scope `/workspace/spec-dict-scope-20261212/SCOPE.md` sections 8.4, 10.3, 10.5.
 - MemNet (public, MIT) https://github.com/chouswei/MemNet at `fcfdd16` (0.21.4): `README.md`, `AGENTS.md`, `LICENSE`, `NOTICE`, `docs/cap-contract.md`, `docs/LLM-GUIDE.md`, `docs/operations/{product-gateway-contract,live-persist,backup}.md`, `docs/extras/memnet-security-multi-agent.md`, `parts/common/memnet/memnet/{config,session,snapshot}.py`.
 - Atelier (private) chouswei/atelier: `docs/memnet-single-store/design.md`, `docs/project-memory/design.md`. SysMLEdge (private): `README.md`, skill `sysmledge` (face rule).
+- MemNet releases 0.21.5, 0.22.0 and 0.22.1 (CHANGELOG), master 446a70d, and PRs #314, #338, #343, #344 and #346 on https://github.com/chouswei/MemNet.
+- Atelier gate results on 0.22.0: /workspace/memnet-gates-20261214/RESULT.md (on the keeper's box).
 - MCP tool lists of `user-atelier-local` and `user-memnet`, from their declarations; no tool was called.
