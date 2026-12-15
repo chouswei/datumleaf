@@ -10,3 +10,5 @@ export * from './sysml.js';
 export * from './promotion.js';
 export * from './validate.js';
 export * from './confidence.js';
+export * from './store-port.js';
+export * from './git-store.js';

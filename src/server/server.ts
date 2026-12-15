@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { PACKAGE_ROOT, defaultKeyFile } from '../core/index.js';
+import { GitStore, PACKAGE_ROOT, defaultKeyFile, type StorePort } from '../core/index.js';
 import type { Ctx } from './apply.js';
 import { registerTools } from './tools.js';
 
@@ -10,6 +10,8 @@ export interface ServerOptions {
   dataDir: string;
   /** private key file for signing writes; default DATUMLEAF_KEY_FILE or ~/.config/datumleaf/operator.key. Read at write time, never kept in memory or logged. */
   keyFile?: string;
+  /** where parts, sources and the audit log live; default a GitStore on dataDir (config/ and vocab/ always come from dataDir) */
+  store?: StorePort;
 }
 
 export const TOOL_NAMES = [
@@ -19,8 +21,11 @@ export const TOOL_NAMES = [
 
 export function createServer(opts: ServerOptions): McpServer {
   const version = JSON.parse(readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).version as string;
+  const root = path.resolve(opts.dataDir);
   const ctx: Ctx = {
-    root: path.resolve(opts.dataDir),
+    root,
+    store: opts.store ?? new GitStore(root),
+    queue: Promise.resolve(),
     keyFile: path.resolve(opts.keyFile ?? defaultKeyFile()),
     cache: new Map(),
   };

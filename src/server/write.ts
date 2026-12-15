@@ -2,7 +2,7 @@ import {
   classifyHost, compareReading, conditionsHash, credentialOf, currentVersion, evaluateVerify, isMaintainer, isTrusted, loadRegistry, loadSignerFile, openItems, RESOLUTION_KINDS, stateView, validateCitation,
   type AgentAttestation, type ResolutionKind, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Signer, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
 } from '../core/index.js';
-import { applyPlan, reject, replayOf, writableBranch, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
+import { applyPlan, reject, replayOf, serial, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
 import { ToolError, type Json, type View, loadView } from './view.js';
 
 const STATS: Statistic[] = ['min', 'typ', 'max'];
@@ -48,31 +48,32 @@ function principalOf(ctx: Ctx, c: WriteCommon, errors: string[]): { who: Princip
   return { who: { operator_id: key.operator_id, credential: credentialOf(key.key_id), run_id: c.run_id, agent_attestation: att }, signer };
 }
 
-/** Common write path: refuse on main, honour idempotency, build a plan, apply it. */
-export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build: (view: View, who: Principal) => Built): Envelope {
-  const errors: string[] = [];
-  const id = principalOf(ctx, a, errors);
-  if (!id) return reject(errors);
-  const { who, signer } = id;
-  if (!a.dry_run) {
-    const b = writableBranch(ctx.root);
-    if ('error' in b) return reject([b.error]);
-  }
-  const view = loadView(ctx.root);
-  if (!a.dry_run) {
-    const again = replayOf(ctx, view, who.operator_id, a.idempotency_key);
-    if (again) return again;
-  }
-  let built: Built;
-  try {
-    built = build(view, who);
-  } catch (e) {
-    if (e instanceof ToolError) return reject([e.message]);
-    throw e;
-  }
-  if ('reject' in built) return reject(built.reject, built.extra, built.warnings);
-  const env = applyPlan(ctx, view, built, { principal: who, signer, idempotencyKey: a.idempotency_key, tool, dryRun: !!a.dry_run });
-  return env;
+/** Common write path: refuse when the store is not writable, honour idempotency, build a plan, apply it. One write at a time. */
+export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build: (view: View, who: Principal) => Built): Promise<Envelope> {
+  return serial(ctx, async () => {
+    const errors: string[] = [];
+    const id = principalOf(ctx, a, errors);
+    if (!id) return reject(errors);
+    const { who, signer } = id;
+    if (!a.dry_run) {
+      const h = await ctx.store.health();
+      if (!h.writable) return reject([h.reason ?? `the ${ctx.store.kind} store is not writable`]);
+    }
+    const view = await loadView(ctx);
+    if (!a.dry_run) {
+      const again = replayOf(ctx, view, who.operator_id, a.idempotency_key);
+      if (again) return again;
+    }
+    let built: Built;
+    try {
+      built = build(view, who);
+    } catch (e) {
+      if (e instanceof ToolError) return reject([e.message]);
+      throw e;
+    }
+    if ('reject' in built) return reject(built.reject, built.extra, built.warnings);
+    return applyPlan(ctx, view, built, { principal: who, signer, idempotencyKey: a.idempotency_key, tool, dryRun: !!a.dry_run });
+  });
 }
 
 // ---------- helpers ----------
