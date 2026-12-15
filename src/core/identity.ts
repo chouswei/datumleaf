@@ -30,7 +30,14 @@ export interface LegacyRule {
 export interface OperatorsConfig {
   legacy?: LegacyRule;
   operators: OperatorKeyEntry[];
+  /** key_ids (hex sha256 of the raw public key) of service keys: the only keys that may sign service events, and they sign nothing else */
+  service_keys?: string[];
 }
+
+/** Service-level events (DESIGN section 6, BACKEND-MEMNET 7a): signed only by a service key, never by a contributor key. */
+export const SERVICE_EVENT_TYPES = ['snapshot_marker', 'rebuild_marker'] as const;
+export type ServiceEventType = (typeof SERVICE_EVENT_TYPES)[number];
+export const isServiceEvent = (type: string): type is ServiceEventType => (SERVICE_EVENT_TYPES as readonly string[]).includes(type);
 
 export interface ResolvedKey {
   key_id: string;
@@ -43,11 +50,13 @@ export interface ResolvedKey {
 export interface OperatorRegistry {
   legacy?: LegacyRule;
   keys: Map<string, ResolvedKey>;
+  /** key_ids listed in service_keys that name a registered key */
+  serviceKeys: Set<string>;
   /** problems in the registry file itself (bad key, duplicate key) */
   errors: string[];
 }
 
-export const EMPTY_REGISTRY: OperatorRegistry = { keys: new Map(), errors: [] };
+export const EMPTY_REGISTRY: OperatorRegistry = { keys: new Map(), serviceKeys: new Set(), errors: [] };
 
 export function parsePublicKey(s: string): KeyObject {
   const t = s.trim();
@@ -70,7 +79,7 @@ export const keyIdOf = (k: KeyObject) => createHash('sha256').update(publicKeyRa
 export const credentialOf = (keyId: string) => `key:${keyId}`;
 
 export function buildRegistry(cfg: Partial<OperatorsConfig> | undefined): OperatorRegistry {
-  const reg: OperatorRegistry = { keys: new Map(), errors: [], legacy: cfg?.legacy };
+  const reg: OperatorRegistry = { keys: new Map(), serviceKeys: new Set(), errors: [], legacy: cfg?.legacy };
   for (const [i, o] of (cfg?.operators ?? []).entries()) {
     const label = `operators[${i}] (${o?.operator_id ?? '?'})`;
     try {
@@ -84,6 +93,11 @@ export function buildRegistry(cfg: Partial<OperatorsConfig> | undefined): Operat
     } catch (e) {
       reg.errors.push(`${label}: ${(e as Error).message}`);
     }
+  }
+  for (const [i, k] of (cfg?.service_keys ?? []).entries()) {
+    if (typeof k !== 'string' || !reg.keys.has(k)) reg.errors.push(`service_keys[${i}]: ${typeof k === 'string' ? `${k.slice(0, 12)}… is not a key in operators` : 'not a key_id'}`);
+    else if (reg.serviceKeys.has(k)) reg.errors.push(`service_keys[${i}]: listed twice`);
+    else reg.serviceKeys.add(k);
   }
   return reg;
 }
@@ -155,7 +169,9 @@ export function verifyIdentity(e: HistoryEvent, reg: OperatorRegistry): Identity
   const op = e.principal?.operator_id;
   const hasSig = e.signature !== undefined;
   const hasKey = e.key_id !== undefined;
+  const service = isServiceEvent(e.type);
   if (!hasSig && !hasKey) {
+    if (service) return bad(`a service event (${e.type}) must be signed by a service key; it is never legacy`);
     const l = reg.legacy;
     if (!l) return bad('unsigned event and no legacy rule in config/operators.json');
     if (e.seq > l.until_seq) return bad(`unsigned event after the legacy cutoff (seq ${e.seq} > legacy.until_seq ${l.until_seq}); sign it with an operator key`);
@@ -180,5 +196,8 @@ export function verifyIdentity(e: HistoryEvent, reg: OperatorRegistry): Identity
   if (Number.isNaN(t)) return bad('ts is not a date-time');
   if (t < Date.parse(key.created)) return bad(`event ts is before the key was created (${key.created})`);
   if (key.revoked_at !== undefined && t >= Date.parse(key.revoked_at)) return bad(`key was revoked at ${key.revoked_at}; event ts ${e.ts} is not earlier`);
+  const isServiceKey = reg.serviceKeys.has(key.key_id);
+  if (service && !isServiceKey) return bad(`a service event (${e.type}) must be signed by a key listed in service_keys; ${key.operator_id}'s key is a contributor key`);
+  if (!service && isServiceKey) return bad(`a service key signs only service events (${SERVICE_EVENT_TYPES.join(', ')}), not ${e.type}`);
   return { kind: 'signed', operator_id: key.operator_id, key_id: key.key_id };
 }

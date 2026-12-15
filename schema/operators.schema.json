@@ -16,6 +16,12 @@
         "operator_id": { "type": "string", "minLength": 1, "maxLength": 80 }
       }
     },
+    "service_keys": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/sha256" },
+      "description": "key_ids of service keys (each must be a key in operators). Only these keys may sign service events (snapshot_marker, rebuild_marker), and they sign nothing else"
+    },
     "operators": {
       "type": "array",
       "items": {

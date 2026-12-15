@@ -24,7 +24,7 @@ export function signerFor(name: string): Signer {
 export const keyIdFor = (name: string) => signerFor(name).key_id;
 export const publicLine = (name: string): OperatorKeyEntry => ({ operator_id: operatorOf(name), public_key: publicKeyB64(createPublicKey(privateKeyOf(name))), created: '2025-01-01T00:00:00.000Z' });
 
-export const TEST_KEYS = ['seed', 'alice', 'bob', 'bob#2', 'carol', 'dave', 'erin', 'maint', 'alice#2', 'o1', 'o2', 'o3', 'frank', 'mallory'];
+export const TEST_KEYS = ['seed', 'alice', 'bob', 'bob#2', 'carol', 'dave', 'erin', 'maint', 'alice#2', 'o1', 'o2', 'o3', 'frank', 'mallory', 'svc'];
 export const operatorEntries = (names: string[] = TEST_KEYS, over: Record<string, Partial<OperatorKeyEntry>> = {}) => names.map((n) => ({ ...publicLine(n), ...over[n] }));
 export const testRegistry = (names: string[] = TEST_KEYS): OperatorRegistry => buildRegistry({ operators: operatorEntries(names) });
 

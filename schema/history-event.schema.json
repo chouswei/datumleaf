@@ -8,7 +8,7 @@
   "properties": {
     "seq": { "type": "integer", "minimum": 1 },
     "ts": { "type": "string", "format": "date-time" },
-    "type": { "enum": ["add_source", "attest_source", "add_part", "create", "edit", "check", "verify", "dispute", "resolve", "revert"] },
+    "type": { "enum": ["add_source", "attest_source", "add_part", "create", "edit", "check", "verify", "dispute", "resolve", "revert", "snapshot_marker", "rebuild_marker"], "description": "snapshot_marker and rebuild_marker are service events: valid only when signed by a key in config/operators.json service_keys" },
     "principal": { "$ref": "common.schema.json#/$defs/principal" },
     "idempotency_key": { "type": "string", "maxLength": 120 },
     "payload": { "type": "object" },
@@ -16,5 +16,41 @@
     "key_id": { "$ref": "common.schema.json#/$defs/sha256", "description": "sha256 (hex) of the raw ed25519 public key that signed the event; absent only on legacy events (see config/operators.json legacy)" },
     "signature": { "type": "string", "pattern": "^[A-Za-z0-9+/]{86}==$", "description": "base64 ed25519 signature over the canonical JSON of the event without hash and signature" },
     "hash": { "$ref": "common.schema.json#/$defs/sha256" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "snapshot_marker" } }, "required": ["type"] },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/snapshotMarker" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "rebuild_marker" } }, "required": ["type"] },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/rebuildMarker" } } }
+    }
+  ],
+  "$defs": {
+    "gitCommit": { "type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$" },
+    "snapshotMarker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot_commit", "last_seq", "last_hash", "parts"],
+      "properties": {
+        "snapshot_commit": { "$ref": "#/$defs/gitCommit", "description": "commit on the snapshot branch" },
+        "last_seq": { "type": "integer", "minimum": 0, "description": "last audit seq the snapshot includes" },
+        "last_hash": { "$ref": "common.schema.json#/$defs/sha256", "description": "hash of the event at last_seq" },
+        "parts": { "type": "integer", "minimum": 0, "description": "number of part files in the snapshot" }
+      }
+    },
+    "rebuildMarker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "from_snapshot_commit", "replayed_from_seq", "replayed_to_seq", "reason"],
+      "properties": {
+        "part_id": { "type": "string", "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$" },
+        "from_snapshot_commit": { "$ref": "#/$defs/gitCommit" },
+        "replayed_from_seq": { "type": "integer", "minimum": 1, "description": "first journal seq replayed (inclusive)" },
+        "replayed_to_seq": { "type": "integer", "minimum": 0, "description": "last journal seq replayed (inclusive); replayed_from_seq = replayed_to_seq + 1 means nothing was replayed" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    }
   }
 }
