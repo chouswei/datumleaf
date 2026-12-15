@@ -25,6 +25,9 @@ import type { HistoryEvent } from '../core/types.js';
  *   (ts must not decrease), when its hash does not match its content, or when it is not validly signed by a key in
  *   the operator registry.
  * - `append` resolves only after the line is written and the file is fsynced. Appends run one at a time, in call order.
+ * - Creating the file fsyncs its directory, and every directory created for it plus the one above the topmost new
+ *   directory, deepest first, so a new journal survives a power loss right after its first append. A directory fsync
+ *   error fails the append, except where the platform cannot fsync a directory at all (Windows).
  * - A torn last line (a crash in the middle of an append) is found on open and reported in `torn`; it is never dropped
  *   silently. While it is there, appends are refused. `repairTornTail` moves its bytes to a side file and cuts them off.
  *   A torn line was never acknowledged, because `append` had not resolved.
@@ -84,8 +87,16 @@ export interface JournalOptions {
   registry: OperatorRegistry;
   /** the last event of the git snapshot's audit log, or null when the chain is empty */
   base: JournalBase | null;
-  /** test hook: called after the line is written, before fsync (throwing simulates a failed fsync) */
-  beforeSync?: () => void;
+  /** test hook: replaces the file and directory fsyncs (see JournalSync); a throw simulates a failed fsync */
+  sync?: Partial<JournalSync>;
+}
+
+/** The fsyncs the journal makes. Every fsync goes through these two, so a test can watch or delay them. */
+export interface JournalSync {
+  /** fsync the journal file; default `fh.sync()` */
+  file(fh: FileHandle): Promise<void>;
+  /** fsync a directory, so its entries (a new file or a new subdirectory) are durable; default `syncDir` */
+  dir(dir: string): void;
 }
 
 /** What a journal file holds, read and checked but not opened for writing. */
@@ -222,8 +233,16 @@ export async function readJournal(file: string, opts: Pick<JournalOptions, 'regi
   return parseJournal(buf, opts);
 }
 
-function fsyncDir(dir: string): void {
-  // Make a new file's directory entry durable. Some platforms cannot open a directory for fsync.
+/**
+ * Whether a directory fsync error only says the platform cannot fsync a directory: on Windows, opening a directory
+ * gives EISDIR and fsyncing one gives EPERM. Anywhere else every error is real.
+ */
+export function dirSyncUnsupported(code: string | undefined, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' && (code === 'EISDIR' || code === 'EPERM');
+}
+
+/** fsync a directory, so its entries are durable. Throws on an error, unless dirSyncUnsupported says to skip it. */
+export function syncDir(dir: string, platform: NodeJS.Platform = process.platform): void {
   try {
     const fd = openSync(dir, 'r');
     try {
@@ -231,9 +250,28 @@ function fsyncDir(dir: string): void {
     } finally {
       closeSync(fd);
     }
-  } catch {
-    /* best effort */
+  } catch (e) {
+    if (!dirSyncUnsupported((e as NodeJS.ErrnoException).code, platform)) throw e;
   }
+}
+
+/**
+ * The directories to fsync after creating a file in `dir`, deepest first: `dir` itself, and when mkdir created
+ * `firstCreated` (the topmost new directory) and the ones below it, each of those and the directory above
+ * `firstCreated`, which holds its entry.
+ */
+export function dirsToSync(dir: string, firstCreated: string | undefined): string[] {
+  let d = path.resolve(dir);
+  const out = [d];
+  if (firstCreated === undefined) return out;
+  const top = path.resolve(firstCreated);
+  while (d !== top && path.dirname(d) !== d) {
+    d = path.dirname(d);
+    out.push(d);
+  }
+  const above = path.dirname(top);
+  if (above !== top) out.push(above);
+  return out;
 }
 
 export class Journal {
@@ -242,9 +280,11 @@ export class Journal {
   private queue: Promise<unknown> = Promise.resolve();
   private failure: string | undefined;
   private closed = false;
+  private readonly sync: JournalSync;
 
   private constructor(readonly file: string, private readonly opts: JournalOptions, state: JournalRead) {
     this.state = state;
+    this.sync = { file: (fh) => fh.sync(), dir: (d) => syncDir(d), ...opts.sync };
   }
 
   /**
@@ -314,8 +354,7 @@ export class Journal {
       try {
         let off = 0;
         while (off < buf.length) off += (await fh.write(buf, off, buf.length - off)).bytesWritten;
-        this.opts.beforeSync?.();
-        await fh.sync();
+        await this.sync.file(fh);
       } catch (e) {
         this.failure = `an append of event #${event.seq} failed (${(e as Error).message}); reopen the journal to see whether it is on disk`;
         throw new JournalError('failed', [this.failure]);
@@ -354,7 +393,11 @@ export class Journal {
       } finally {
         await sh.close();
       }
-      fsyncDir(path.dirname(this.file));
+      try {
+        this.sync.dir(path.dirname(path.resolve(this.file)));
+      } catch (e) {
+        throw new JournalError('failed', [`the torn line was copied to ${side}, but fsyncing its directory failed (${(e as Error).message}); the journal is unchanged, so repair again`]);
+      }
       await fh.truncate(t.offset);
       await fh.sync();
       this.state = { ...this.state, torn: undefined, size: t.offset };
@@ -374,12 +417,20 @@ export class Journal {
 
   private async fileHandle(): Promise<FileHandle> {
     if (this.handle) return this.handle;
-    const dir = path.dirname(this.file);
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const dir = path.dirname(path.resolve(this.file));
+    // The topmost directory mkdir created, or undefined when `dir` already existed.
+    const created = mkdirSync(dir, { recursive: true, mode: 0o700 });
     const existed = existsSync(this.file);
     // 'a+': O_APPEND, so every write goes to the end and nothing is rewritten in place; reads are for repairTornTail.
     this.handle = await open(this.file, 'a+', 0o600);
-    if (!existed) fsyncDir(dir);
+    if (!existed) {
+      try {
+        for (const d of dirsToSync(dir, created)) this.sync.dir(d);
+      } catch (e) {
+        this.failure = `the journal file was created but fsyncing its directories failed (${(e as Error).message}); reopen the journal`;
+        throw new JournalError('failed', [this.failure]);
+      }
+    }
     return this.handle;
   }
 
