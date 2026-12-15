@@ -10,7 +10,7 @@ Context: `docs/BACKEND-MEMNET.md` section 7a says anyone, people or agents, edit
 |---|---|
 | 1. Anonymous edits | Not allowed. Every write is signed by an enrolled, non-revoked key. |
 | 2. Key enrolment | Maintainer PR only at launch. Self-serve enrolment with probation is a later follow-up. |
-| 3. Rate limits | Caps by role on untrusted keys; trusted operators and maintainers are exempt. The numbers are starting guesses. |
+| 3. Rate limits | Caps by role on untrusted keys; trusted operators and maintainers are exempt. The values are still to be set by the owner. |
 | 4. Revert | A maintainer may revert any edit; a trusted operator may revert their own edits and edits by untrusted keys. Mass revert is maintainer only and comes later. |
 | 5. Enrolment and the git registry | `config/operators.json` stays the only registry, changed by reviewed PRs. |
 
@@ -43,13 +43,15 @@ Why A now: it unblocks #13 and #21 with no new work. B can be added later withou
 
 **Decision: caps by role. They apply to keys that are neither trusted operators nor maintainers in `config/trust.json`.**
 
-Starting values. These are guesses, to be tuned from the journal once real traffic exists:
+Values: the owner said the caps can be higher than the first proposal (about 60 writes an hour per key and about 30 edits a day per part). The numbers are placeholders until the owner sets them:
 
 | Limit | Untrusted key | Probation key (only if self-serve enrolment is added) | Trusted operator or maintainer |
 |---|---|---|---|
-| Writes per key per hour | about 60 | about 10 | no cap |
-| Writes per key per day | about 500 | about 50 | no cap |
-| Edits on one part per day, from all untrusted keys together | about 30 | (counted in the same total) | no cap |
+| Writes per key per hour | `TBD` (above 60) | `TBD`, lower than an untrusted key | no cap |
+| Writes per key per day | `TBD` | `TBD`, lower than an untrusted key | no cap |
+| Edits on one part per day, from all untrusted keys together | `TBD` (above 30) | counted in the same total | no cap |
+
+Once set, they are starting values to tune from the journal when real traffic exists.
 
 Options considered:
 
