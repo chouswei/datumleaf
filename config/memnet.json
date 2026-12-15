@@ -1,0 +1,25 @@
+{
+  "$comment": "MemNet client settings (issue #17, docs/BACKEND-MEMNET.md). The service refuses to start a MemNet client until version_pin is set: see docs/MEMNET-CLIENT.md.",
+  "version_pin": {
+    "kind": "UNSET",
+    "ref": "SET-ME: the first MemNet release containing #343, #344 and #346, or a master commit containing #346",
+    "requires": [343, 344, 346],
+    "evidence": null,
+    "note": "As of 2026-12-15 the latest MemNet release is v0.22.1 and contains none of #343, #344, #346. Set kind to \"release\" (ref like v0.23.0) or \"commit\" (40 hex digits), and put the compare command and its result in evidence."
+  },
+  "server_settings": {
+    "MEMNET_PERSIST": "full",
+    "MEMNET_SAVE_ON_EXPIRE": "1",
+    "MEMNET_RELOAD_EXPIRED": "1"
+  },
+  "durable_writes": true,
+  "transport": "tcp",
+  "gateway": {
+    "host": "127.0.0.1",
+    "port": 0,
+    "credential_env": "DATUMLEAF_MEMNET_CREDENTIAL",
+    "timeout_ms": 10000
+  },
+  "session_ttl_minutes": 1440,
+  "read_page_size": 500
+}

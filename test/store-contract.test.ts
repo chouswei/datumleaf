@@ -1,12 +1,18 @@
 // The StorePort contract: every store implementation runs this one suite (docs/BACKEND-MEMNET.md section 7).
 // To add a store, add an entry to IMPLEMENTATIONS that returns a fresh store holding the fixture of test/fixtures/store.ts
 // (3 parts, 1 source, 3 audit events). Fake data only.
-import { appendFileSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   EMPTY_HEAD, GitStore, ZERO_HASH, nextEvent, partOfEvent, verifyChain,
   type EventBody, type HistoryEvent, type LoadedFile, type PartFile, type Source, type StoreData, type StorePort, type StoreWrite,
+  loadData,
 } from '../src/core/index.js';
+import { MemnetClient, MemnetStore, TcpGatewayTransport } from '../src/memnet/index.js';
+import { SessionMap } from '../src/service/session-map.js';
+import { FakeGateway } from './fixtures/fake-memnet.js';
 import { SHA2, edit, principal, source } from './fixtures/factory.js';
 import { signerFor } from './fixtures/keys.js';
 import { REC0, REC1100, commitCount, dirty, makeStore, sh } from './fixtures/store.js';
@@ -24,6 +30,28 @@ const IMPLEMENTATIONS: { name: string; make: () => Promise<Harness> }[] = [
     make: async () => {
       const dir = makeStore();
       return { store: new GitStore(dir), makeReadOnly: async () => void sh(dir, 'branch', '-m', 'main'), cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+    },
+  },
+  {
+    // a fake MemNet behind a fake product gateway on a loopback TCP port (test/fixtures/fake-memnet.ts)
+    name: 'MemnetStore',
+    make: async () => {
+      const dir = makeStore();
+      const mapDir = mkdtempSync(path.join(os.tmpdir(), 'datumleaf-memnet-map-'));
+      const gw = await new FakeGateway('test-credential').start();
+      const client = new MemnetClient({ transport: new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: 'test-credential' }) });
+      const store = new MemnetStore(client, SessionMap.open(path.join(mapDir, 'sessions.json')));
+      await store.importData(loadData(dir));
+      return {
+        store,
+        // MemNet without persistence refuses every mutate --durable
+        makeReadOnly: async () => void (gw.memnet.persist = false),
+        cleanup: async () => {
+          await client.close();
+          await gw.stop();
+          for (const d of [dir, mapDir]) rmSync(d, { recursive: true, force: true });
+        },
+      };
     },
   },
 ];
