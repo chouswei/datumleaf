@@ -111,7 +111,8 @@ export interface Source {
 
 export type EventType =
   | 'add_source' | 'attest_source' | 'add_part' | 'create' | 'edit'
-  | 'check' | 'verify' | 'dispute' | 'resolve' | 'revert';
+  | 'check' | 'verify' | 'dispute' | 'resolve' | 'revert'
+  | 'snapshot_marker' | 'rebuild_marker';
 
 export interface HistoryEvent {
   seq: number;

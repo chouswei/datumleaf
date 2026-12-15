@@ -315,6 +315,13 @@ export function replay(events: HistoryEvent[], ctx: ReplayContext): ReplayResult
         if (!found) warn(e, `resolve ref ${p.ref} matches no check or dispute on a record`);
         break;
       }
+      // Service events (identity checked above: signed by a key in service_keys) never touch a record, its state or the disputed overlay.
+      case 'snapshot_marker':
+        if (!(Number.isInteger(p.last_seq) && p.last_seq < e.seq)) err(e, 'payload.last_seq must be an earlier seq');
+        break;
+      case 'rebuild_marker':
+        if (!(Number.isInteger(p.replayed_from_seq) && Number.isInteger(p.replayed_to_seq) && p.replayed_from_seq <= p.replayed_to_seq + 1 && p.replayed_to_seq < e.seq)) err(e, 'payload needs replayed_from_seq <= replayed_to_seq + 1 (an empty replay) and replayed_to_seq < this seq');
+        break;
       default:
         err(e, `unknown event type ${(e as any).type}`);
     }
