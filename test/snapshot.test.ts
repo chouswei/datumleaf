@@ -177,6 +177,63 @@ describe('snapshot export', () => {
     expect(prs.prs[0].title).toBe('Snapshot 2026-12-15: audit log to #5');
   });
 
+  it('never forces the push: a remote working branch the export does not descend from is refused and left as it is (#43)', async () => {
+    const w = await world(1);
+    const prs = fakePrs();
+    const first = await runSnapshot(opts(w, { publish: true, pr: prs.client }));
+    expect(first).toMatchObject({ pushed: true, head: { last_seq: 4 } });
+
+    // Someone else moves the remote working branch to a commit that does not descend from the job's export.
+    const other = checkout(w.origin, 'snapshot');
+    writeFileSync(path.join(other, 'NOTE.md'), 'A commit the snapshot job has not seen.\n');
+    sh(other, 'add', 'NOTE.md');
+    sh(other, '-c', 'user.name=someone', '-c', 'user.email=someone@example.invalid', 'commit', '-q', '-m', 'not from the job');
+    const theirs = sh(other, 'rev-parse', 'HEAD').trim();
+    sh(other, 'push', '--quiet', 'origin', 'HEAD:refs/heads/someone-else');
+    sh(w.origin, 'update-ref', `refs/heads/${BRANCH}`, theirs, first.commit);
+    sh(w.origin, 'branch', '-D', 'someone-else');
+    expect(() => sh(w.origin, 'merge-base', '--is-ancestor', first.commit, theirs)).toThrow(); // not a fast-forward
+    const before = refs(w.origin);
+    const callsBefore = prs.calls.length;
+
+    // A later write; the job's copy of the remote is stale (fetch: false stands in for a push that lands between the
+    // job's fetch and its push), so it builds on its own first export and its push is not a fast-forward.
+    expect((await w.call('check_record', checkArgs(carol))).ok).toBe(true);
+    await syncJournal(w);
+    const e = await refusal(runSnapshot(opts(w, { publish: true, pr: prs.client, fetch: false })));
+    expect(e.code).toBe('publish');
+    expect(e.problems[0]).toMatch(/was refused \(it is never forced\)/);
+
+    // The remote is unchanged: the other commit is still the branch's tip, and no PR was opened or edited.
+    expect(refs(w.origin)).toEqual(before);
+    expect(sh(w.origin, 'rev-parse', `refs/heads/${BRANCH}`).trim()).toBe(theirs);
+    expect(prs.calls.length).toBe(callsBefore);
+
+    // With a fresh fetch the job builds on the other commit instead of replacing it.
+    const again = await runSnapshot(opts(w, { publish: true, pr: prs.client }));
+    expect(again).toMatchObject({ committed: true, pushed: true, head: { last_seq: 5 } });
+    expect(sh(w.origin, 'rev-parse', `${again.commit}^`).trim()).toBe(theirs);
+    expect(sh(w.origin, 'show', `${again.commit}:NOTE.md`)).toBe('A commit the snapshot job has not seen.\n');
+  });
+
+  it('leaves a torn last journal line out of the export and reports it', async () => {
+    const w = await world();
+    const whole = readFileSync(w.journal, 'utf8');
+    const partial = '{"seq":6,"ts":"2026-12-15T09:00:00.000Z","type":"che'; // a crash in the middle of a third append
+    writeFileSync(w.journal, whole + partial);
+    const offset = Buffer.byteLength(whole);
+    const bytes = Buffer.byteLength(partial);
+
+    const r = await runSnapshot(opts(w, { publish: true, pr: fakePrs().client }));
+    expect(r).toMatchObject({ journal_events: 2, head: { last_seq: 5 }, committed: true, pushed: true });
+    expect(r.warnings).toEqual([`the journal ends in a torn line (${bytes} bytes at offset ${offset}); it was never acknowledged and is not exported`]);
+    const out = checkout(w.origin, BRANCH);
+    expect(loadStore(out).events).toEqual(svcEvents(w.svc));
+    expect(readFileSync(path.join(out, 'data/history/audit.jsonl'), 'utf8')).not.toContain('"seq":6');
+    // The job only reads the journal; repairing the torn line is the service's step.
+    expect(readFileSync(w.journal, 'utf8')).toBe(whole + partial);
+  });
+
   it('refuses main and master as the target and changes nothing', async () => {
     const w = await world();
     const before = refs(w.origin);
