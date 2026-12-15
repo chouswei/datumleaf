@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT, ZERO_HASH, eventHash, nextEvent, type EventBody, type HistoryEvent } from '../src/core/index.js';
-import { Journal, JournalError, chainProblems, defaultJournalFile, readJournal, type JournalBase } from '../src/service/journal.js';
+import { Journal, JournalError, chainProblems, defaultJournalFile, dirSyncUnsupported, dirsToSync, readJournal, syncDir, type JournalBase } from '../src/service/journal.js';
 import { chain, principal } from './fixtures/factory.js';
 import { signerFor, testRegistry } from './fixtures/keys.js';
 
@@ -274,8 +274,11 @@ describe('write journal', () => {
     const file = tmpFile();
     let fail = false;
     const j = await Journal.open(file, {
-      registry, base, beforeSync: () => {
-        if (fail) throw new Error('EIO: simulated fsync failure');
+      registry, base, sync: {
+        file: async (fh) => {
+          if (fail) throw new Error('EIO: simulated fsync failure');
+          await fh.sync();
+        },
       },
     });
     const evs = next(snapshot[2], 3);
@@ -289,6 +292,96 @@ describe('write journal', () => {
     expect(j.head().last_seq).toBe(4);
     // The line reached the file before the fsync failed, so the reopened journal holds it.
     expect((await Journal.open(file, { registry, base })).events().map((e) => e.seq)).toEqual([4, 5]);
+  });
+
+  it('resolves an append only after the file fsync has finished, with the line written before it', async () => {
+    const file = tmpFile();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let started!: () => void;
+    const syncStarted = new Promise<string>((r) => (started = () => r('sync started')));
+    const order: string[] = [];
+    const j = await Journal.open(file, {
+      registry, base, sync: {
+        file: async (fh) => {
+          order.push(`sync start, file has ${lines(file).length} line(s)`);
+          started();
+          await gate;
+          await fh.sync();
+          order.push('sync end');
+        },
+      },
+    });
+    const [e] = next(snapshot[2], 1);
+    let settled = false;
+    const p = j.append(e).then((x) => {
+      settled = true;
+      order.push('append resolved');
+      return x;
+    });
+
+    // The fsync is reached before the append resolves, and the append waits for it.
+    expect(await Promise.race([syncStarted, p.then(() => 'append resolved')])).toBe('sync started');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(settled).toBe(false);
+    expect(j.head().last_seq).toBe(3);
+    expect(j.events()).toEqual([]);
+
+    release();
+    expect(await p).toEqual(e);
+    expect(j.head().last_seq).toBe(4);
+    expect(order).toEqual(['sync start, file has 1 line(s)', 'sync end', 'append resolved']);
+  });
+
+  it('fsyncs a new journal\'s directory and every directory created for it, deepest first, once', async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'dl-journal-dirs-'));
+    const file = path.join(root, 'state', 'datumleaf', 'journal.jsonl');
+    const dirs: string[] = [];
+    const sync = { dir: (d: string) => { dirs.push(d); syncDir(d); } };
+    const j = await Journal.open(file, { registry, base, sync });
+    const evs = next(snapshot[2], 3);
+    await j.append(evs[0]);
+    // datumleaf/ holds the file, state/ holds datumleaf/, and root (which existed) holds state/.
+    expect(dirs).toEqual([path.join(root, 'state', 'datumleaf'), path.join(root, 'state'), root]);
+    await j.append(evs[1]);
+    expect(dirs).toHaveLength(3);
+    await j.close();
+
+    // Reopening an existing file fsyncs no directory.
+    const again = await Journal.open(file, { registry, base, sync });
+    await again.append(evs[2]);
+    expect(dirs).toHaveLength(3);
+
+    // A new file in a directory that already exists: only that directory.
+    const flat: string[] = [];
+    const k = await Journal.open(path.join(root, 'state', 'other.jsonl'), { registry, base, sync: { dir: (d) => { flat.push(d); syncDir(d); } } });
+    await k.append(evs[0]);
+    expect(flat).toEqual([path.join(root, 'state')]);
+  });
+
+  it('fails the first append when a directory fsync fails, and refuses every later append', async () => {
+    const file = tmpFile();
+    let fileSyncs = 0;
+    const j = await Journal.open(file, {
+      registry, base, sync: {
+        dir: () => {
+          throw Object.assign(new Error('EIO: simulated directory fsync failure'), { code: 'EIO' });
+        },
+        file: async (fh) => {
+          fileSyncs++;
+          await fh.sync();
+        },
+      },
+    });
+    const evs = next(snapshot[2], 2);
+    const e = await rejection(j.append(evs[0]));
+    expect(e.code).toBe('failed');
+    expect(e.problems.join()).toMatch(/fsyncing its directories failed \(EIO/);
+    expect(fileSyncs).toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(''); // nothing was written
+    expect(j.head().last_seq).toBe(3);
+    expect((await rejection(j.append(evs[0]))).code).toBe('failed');
+    await j.close();
   });
 
   it('reads all events, a part\'s events above a seq, and the head', async () => {
@@ -307,6 +400,27 @@ describe('write journal', () => {
     const j = await Journal.open(tmpFile(), { registry, base });
     await j.close();
     expect((await rejection(j.append(next(snapshot[2], 1)[0]))).code).toBe('closed');
+  });
+});
+
+describe('directory fsync', () => {
+  it('lists the directory, each new directory and the one above the topmost new one, deepest first', () => {
+    expect(dirsToSync('/a/b/c', undefined)).toEqual(['/a/b/c']);
+    expect(dirsToSync('/a/b/c', '/a/b/c')).toEqual(['/a/b/c', '/a/b']);
+    expect(dirsToSync('/a/b/c', '/a/b')).toEqual(['/a/b/c', '/a/b', '/a']);
+    expect(dirsToSync('/a', '/a')).toEqual(['/a', '/']);
+  });
+
+  it('fsyncs a real directory and throws on an error, skipping only what Windows cannot do', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'dl-journal-sync-'));
+    expect(() => syncDir(dir)).not.toThrow();
+    expect(() => syncDir(path.join(dir, 'missing'), 'linux')).toThrow(/ENOENT/);
+    expect(() => syncDir(path.join(dir, 'missing'), 'win32')).toThrow(/ENOENT/);
+    expect(dirSyncUnsupported('EISDIR', 'win32')).toBe(true);
+    expect(dirSyncUnsupported('EPERM', 'win32')).toBe(true);
+    expect(dirSyncUnsupported('EIO', 'win32')).toBe(false);
+    expect(dirSyncUnsupported('EISDIR', 'linux')).toBe(false);
+    expect(dirSyncUnsupported('EPERM', 'darwin')).toBe(false);
   });
 });
 
