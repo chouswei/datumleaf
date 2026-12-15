@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -12,6 +12,16 @@ import path from 'node:path';
  *
  * On disk it is one JSON file on the service host, written atomically: a temp file in the same directory, fsync,
  * rename over the old file, fsync the directory. A crash at any point leaves either the old file or the new one.
+ *
+ * One writer. One process owns the map file, and the service keeps one `SessionMap` per file. Each instance writes
+ * its own in-memory copy, so two instances on one file lose each other's updates. Opening the map is safe while
+ * another writer is mid-write: only temp files that are stale (see `removeLeftoverTemps`) are removed.
+ *
+ * Refilling the map. Git gives the part ids (`rebuildMapFromGit`, the part files in the snapshot). The journal gives
+ * each part's events after the snapshot, and so its latest seq (`Journal.eventsForPart`, `Journal.head`). Neither
+ * holds session ids: MemNet mints them, so a session id always comes from a new session made when a part misses.
+ * Nothing prefills the map at startup today; whether it is prefilled or refilled only on demand is for the rebuild
+ * work (#19).
  */
 
 /** A MemNet session id as MemNet mints it. */
@@ -158,7 +168,27 @@ export function writeFileAtomic(file: string, text: string, beforeRename?: (temp
   }
 }
 
-/** Remove temp files left by a crash between the temp write and the rename. */
+/** A temp file older than this is never part of a live write (a write holds its temp file for well under a second). */
+export const STALE_TEMP_MS = 10 * 60 * 1000;
+
+/** Whether a process with this pid is running on this host. */
+function processAlive(pid: number): boolean {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    // EPERM: the process exists but belongs to another user.
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Remove temp files left by a crash between the temp write and the rename. A temp file is removed only when it is
+ * stale: the process named in its file name is gone, or the file is older than STALE_TEMP_MS (which also covers a
+ * crashed writer whose pid was reused, as in a container restart). The temp file of a write still in progress, by
+ * this process or another one, is left alone.
+ */
 function removeLeftoverTemps(file: string): void {
   const dir = path.dirname(file);
   const prefix = tempPrefix(file);
@@ -169,12 +199,15 @@ function removeLeftoverTemps(file: string): void {
     return;
   }
   for (const n of names) {
-    if (n.startsWith(prefix) && n.endsWith('.tmp')) {
-      try {
-        unlinkSync(path.join(dir, n));
-      } catch {
-        /* another process may have removed it */
-      }
+    if (!n.startsWith(prefix) || !n.endsWith('.tmp')) continue;
+    const full = path.join(dir, n);
+    const pid = /^(\d+)\./.exec(n.slice(prefix.length))?.[1];
+    try {
+      const old = Date.now() - statSync(full).mtimeMs > STALE_TEMP_MS;
+      const ownerGone = pid !== undefined && !processAlive(Number(pid));
+      if (old || ownerGone) unlinkSync(full);
+    } catch {
+      /* another process may have removed it */
     }
   }
 }
@@ -196,7 +229,8 @@ export class SessionMap {
 
   /**
    * Open the map at `file`. A missing file gives an empty map. A corrupt file also gives an empty map, never an
-   * error, with the reason in `loadProblem`; the next write replaces it. Temp files left by a crash are removed.
+   * error, with the reason in `loadProblem`; the next write replaces it. Stale temp files left by a crash are removed;
+   * a write in progress keeps its temp file. Open each map file once per process (see the single-writer rule above).
    */
   static open(file: string, opts: SessionMapOptions = {}): SessionMap {
     removeLeftoverTemps(file);
