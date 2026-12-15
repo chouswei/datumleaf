@@ -10,7 +10,7 @@ Context: `docs/BACKEND-MEMNET.md` section 7a says anyone, people or agents, edit
 |---|---|
 | 1. Anonymous edits | Not allowed. Every write is signed by an enrolled, non-revoked key. |
 | 2. Key enrolment | Maintainer PR only at launch. Self-serve enrolment with probation is a later follow-up. |
-| 3. Rate limits | Caps by role on untrusted keys; trusted operators and maintainers are exempt. The values are still to be set by the owner. |
+| 3. Rate limits | An hourly cap per untrusted key, no daily limit; trusted operators and maintainers are exempt. The hourly value is still to be set by the owner. |
 | 4. Revert | A maintainer may revert any edit; a trusted operator may revert their own edits and edits by untrusted keys. Mass revert is maintainer only and comes later. |
 | 5. Enrolment and the git registry | `config/operators.json` stays the only registry, changed by reviewed PRs. |
 
@@ -43,23 +43,21 @@ Why A now: it unblocks #13 and #21 with no new work. B can be added later withou
 
 **Decision: caps by role. They apply to keys that are neither trusted operators nor maintainers in `config/trust.json`.**
 
-Values: the owner said the caps can be higher than the first proposal (about 60 writes an hour per key and about 30 edits a day per part). The numbers are placeholders until the owner sets them:
+Values: there is no daily limit, per key or per part (owner, 2026-12-15). The one cap is writes per key per hour, which the owner said can be higher than the first proposal of about 60. The number is a placeholder until the owner sets it:
 
 | Limit | Untrusted key | Probation key (only if self-serve enrolment is added) | Trusted operator or maintainer |
 |---|---|---|---|
 | Writes per key per hour | `TBD` (above 60) | `TBD`, lower than an untrusted key | no cap |
-| Writes per key per day | `TBD` | `TBD`, lower than an untrusted key | no cap |
-| Edits on one part per day, from all untrusted keys together | `TBD` (above 30) | counted in the same total | no cap |
 
-Once set, they are starting values to tune from the journal when real traffic exists.
+Once set, it is a starting value to tune from the journal when real traffic exists.
 
 Options considered:
 
 - **A. No caps at launch.** Enrolment by PR is the only control. A runaway agent or a stolen key could flood a part before anyone notices.
-- **B. Caps by role (chosen).** Catches runaway agents and stolen keys without slowing trusted bulk work, such as imports.
+- **B. Caps by role (chosen).** Slows a runaway agent or a stolen key without slowing trusted bulk work, such as imports.
 - **C. The same caps for everyone.** Simpler, but slows the owner and trusted imports for no gain in safety.
 
-Where it lives: the API (#21) enforces the caps, counting accepted writes per key and per part from the journal, so the counts survive a restart. A capped write is refused before anything is prepared or journaled, with a retryable error that says when to try again. #13 needs no change.
+Where it lives: the API (#21) enforces the caps, counting accepted writes per key from the journal, so the counts survive a restart. A capped write is refused before anything is prepared or journaled, with a retryable error that says when to try again. #13 needs no change.
 
 ## 4. Revert and vandalism
 
