@@ -78,8 +78,18 @@ function degradedMark(v: View, out: Json): Json {
   return v.degraded ? { ...out, degraded: true, as_of: v.degraded.as_of } : out;
 }
 
-export function registerTools(server: McpServer, ctx: Ctx): void {
-  const read = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (v: Awaited<ReturnType<typeof loadView>>, a: z.infer<z.ZodObject<S>>) => Json) =>
+/** The 9 read tools, registered on every server; the hosted HTTP server (#21) registers these alone. */
+export const READ_TOOL_NAMES = [
+  'resolve_part', 'get_specs', 'compare_parts', 'search_by_spec', 'cite', 'list_parameters', 'get_source', 'explain_discrepancy', 'get_history',
+] as const;
+
+export interface RegisterToolsOptions {
+  /** register the local write tools (signing with the operator key file); default true. The hosted server passes false. */
+  localWrites?: boolean;
+}
+
+export function registerTools(server: McpServer, ctx: Ctx, o: RegisterToolsOptions = {}): void {
+  const read = <S extends z.ZodRawShape>(name: (typeof READ_TOOL_NAMES)[number], description: string, shape: S, f: (v: Awaited<ReturnType<typeof loadView>>, a: z.infer<z.ZodObject<S>>) => Json) =>
     server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: true, openWorldHint: false } }, guard(async (a: z.infer<z.ZodObject<S>>) => {
       const v = await loadView(ctx);
       return degradedMark(v, f(v, a));
@@ -105,6 +115,8 @@ export function registerTools(server: McpServer, ctx: Ctx): void {
     { spec_id: z.string(), min_state: minState }, (v, a) => R.explainDiscrepancy(v, a));
   read('get_history', 'Ordered audit events for one record (create, edit, check, verify, dispute, resolve, revert) with principal and client, and whether the hash chain is intact.',
     { spec_id: z.string(), min_state: minState }, (v, a) => R.getHistory(v, a));
+
+  if (o.localWrites === false) return;
 
   const change = z.object({
     values: z.object({
