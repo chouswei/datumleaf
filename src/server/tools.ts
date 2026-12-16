@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { currentVersion } from '../core/index.js';
+import { currentVersion, type StorePort } from '../core/index.js';
 import type { Ctx, Envelope } from './apply.js';
 import * as R from './read.js';
 import { ToolError, loadView, type Json, type View } from './view.js';
@@ -78,14 +78,29 @@ function degradedMark(v: View, out: Json): Json {
   return v.degraded ? { ...out, degraded: true, as_of: v.degraded.as_of } : out;
 }
 
-export function registerTools(server: McpServer, ctx: Ctx): void {
-  const read = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (v: Awaited<ReturnType<typeof loadView>>, a: z.infer<z.ZodObject<S>>) => Json) =>
+/** The 9 read tools, registered on every server; the hosted HTTP server (#21) registers these alone. */
+export const READ_TOOL_NAMES = [
+  'resolve_part', 'get_specs', 'compare_parts', 'search_by_spec', 'cite', 'list_parameters', 'get_source', 'explain_discrepancy', 'get_history',
+] as const;
+
+export interface RegisterToolsOptions {
+  /** register the local write tools (signing with the operator key file); default true. The hosted server registers its read tools with registerReadTools instead. */
+  localWrites?: boolean;
+}
+
+/** What the read tools need: the data root and the store, never the key file (the hosted service has none). */
+export interface ReadCtx {
+  root: string;
+  store: StorePort;
+}
+
+/** Registers the 9 read tools (READ_TOOL_NAMES) alone. The hosted HTTP server (#21) calls this; registerTools calls it first. */
+export function registerReadTools(server: McpServer, ctx: ReadCtx): void {
+  const read = <S extends z.ZodRawShape>(name: (typeof READ_TOOL_NAMES)[number], description: string, shape: S, f: (v: Awaited<ReturnType<typeof loadView>>, a: z.infer<z.ZodObject<S>>) => Json) =>
     server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: true, openWorldHint: false } }, guard(async (a: z.infer<z.ZodObject<S>>) => {
       const v = await loadView(ctx);
       return degradedMark(v, f(v, a));
     }) as any);
-  const writeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (a: any) => Json | Promise<Json>) =>
-    server.registerTool(name, { description, inputSchema: { ...shape, ...common }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } }, guard(f) as any);
 
   read('resolve_part', 'Resolve an MPN or family to the part: family, grade, variant, orderable-to-grade map with its source, coverage flags. A part shell with no source returns "not covered". The `related` block names the pcbparts calls to make next.',
     { mpn: z.string().optional(), family: z.string().optional(), manufacturer: z.string().optional(), min_state: minState }, (v, a) => R.resolvePart(v, a));
@@ -105,6 +120,14 @@ export function registerTools(server: McpServer, ctx: Ctx): void {
     { spec_id: z.string(), min_state: minState }, (v, a) => R.explainDiscrepancy(v, a));
   read('get_history', 'Ordered audit events for one record (create, edit, check, verify, dispute, resolve, revert) with principal and client, and whether the hash chain is intact.',
     { spec_id: z.string(), min_state: minState }, (v, a) => R.getHistory(v, a));
+}
+
+export function registerTools(server: McpServer, ctx: Ctx, o: RegisterToolsOptions = {}): void {
+  registerReadTools(server, ctx);
+  if (o.localWrites === false) return;
+
+  const writeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (a: any) => Json | Promise<Json>) =>
+    server.registerTool(name, { description, inputSchema: { ...shape, ...common }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } }, guard(f) as any);
 
   const change = z.object({
     values: z.object({
