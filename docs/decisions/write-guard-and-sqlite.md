@@ -4,7 +4,7 @@ Issue: #67. Follows the owner's decision of 2026-12-16 that SQLite is the author
 
 ## Summary
 
-Nothing of the write guard is kept. `src/service/write-guard.ts` and its test `test/service-write-guard.test.ts` are removed as dead code: nothing imported `GuardedStore` but its own test, and the hosted service (#19 in PR #75, merged; #20 and #21 in PRs #76 and #77) uses `SqliteStore` with a `DegradedStore`, never `GuardedStore`.
+Nothing of the write guard is kept. `src/service/write-guard.ts` and its test `test/service-write-guard.test.ts` are removed as dead code: nothing imported `GuardedStore` but its own test, and the hosted service (#19 to #21, PRs #75 to #77, merged) uses `SqliteStore` with a `DegradedStore`, never `GuardedStore`.
 
 `SqliteStore.append` does in one `BEGIN IMMEDIATE` transaction what the guard did in lanes: the writable check, the global head check, the per-part `rev` check, the chain check, the inserts, `verify` on the data as it would be stored, and a rollback on any refusal or throw. Writes are serial in one process.
 
