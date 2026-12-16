@@ -33,8 +33,9 @@ export interface StorePort {
   /**
    * Everything at one point: every part file, every source, the global log and the problems met while reading.
    * The local server builds its view from this on every call; the hosted service builds its read index from it.
+   * A store that answered from a fallback says so on the data itself (StoreSnapshot.degraded).
    */
-  snapshot(): Promise<StoreData>;
+  snapshot(): Promise<StoreSnapshot>;
   /**
    * Apply one write atomically: append the events, then put the part and source files. Refused, with nothing changed,
    * when the store is not writable, when `expected` is not the current global head, or when the events do not continue
@@ -43,6 +44,15 @@ export interface StorePort {
   append(write: StoreWrite): Promise<StoreAppendResult>;
   /** Whether the store can be read and written now, and why not. */
   health(): Promise<StoreHealth>;
+}
+
+/**
+ * StoreData as snapshot() returns it. `degraded` is set only by a store whose snapshot came from a fallback (#20: the
+ * primary is unavailable); as_of is the last global seq of that same data. It travels with the data, so a reader marks
+ * its answer from the source that actually answered, not from a later health() call.
+ */
+export interface StoreSnapshot extends StoreData {
+  degraded?: { as_of: number };
 }
 
 export interface StoreHead {
@@ -94,7 +104,12 @@ export interface StoreWrite {
 
 export type StoreAppendResult =
   | { ok: true; head: StoreHead; events: HistoryEvent[]; /** the git commit of this write, when the store is git */ commit?: string }
-  | { ok: false; errors: string[] };
+  | {
+    ok: false;
+    errors: string[];
+    /** set when the store refused because its primary is unavailable (#20); the caller may retry later, nothing was written */
+    code?: 'store_unavailable';
+  };
 
 export interface StoreHealth {
   readable: boolean;
