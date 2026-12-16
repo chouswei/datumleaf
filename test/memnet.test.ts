@@ -77,6 +77,11 @@ describe('config/memnet.json', () => {
     expect(memnetConfigProblems({ ...pinned(), durable_writes: false }).join()).toMatch(/durable/);
     expect(memnetConfigProblems({ ...pinned(), server_settings: { MEMNET_PERSIST: 'off' } }).join()).toMatch(/MEMNET_PERSIST.*MEMNET_SAVE_ON_EXPIRE.*MEMNET_RELOAD_EXPIRED/);
   });
+
+  it('refuses any transport but TCP', () => {
+    expect(memnetConfigProblems({ ...pinned(), transport: 'ipc' as MemnetConfig['transport'] }).join()).toMatch(/transport must be "tcp"/);
+    expect(memnetConfigProblems(pinned()).join()).not.toMatch(/transport/);
+  });
 });
 
 describe('product gateway transport', () => {
@@ -140,6 +145,13 @@ describe('MemnetClient', () => {
     const call = gw.memnet.calls.at(-1)!;
     expect(call.args).toEqual(['mutate', '--session', sid, '--stdin', '--durable']);
     expect(await client.rowCount(sid)).toBe(1);
+  });
+
+  it('treats durable_failed as a failure even when the reply exits 0', async () => {
+    // the fake gateway always exits 1 with durable_failed; a stub transport shows the stderr check on its own
+    const stub = new MemnetClient({ transport: { call: async () => ({ exit: 0, stdout: '', stderr: 'error: durable_failed (in RAM, not on disk)\n' }), close: async () => undefined } as unknown as TcpGatewayTransport });
+    const line = create('EVT', { seq: 1, type: 'x', ts: 't', key_id: '', hash: 'h', prev_hash: 'p', ev_b64: '' });
+    await expect(stub.mutate('mn_00000000', [line])).rejects.toMatchObject({ code: 'durable_failed' });
   });
 
   it('treats durable_failed and durable_unavailable as failures', async () => {
@@ -277,6 +289,68 @@ describe('MemnetStore', () => {
   it('reports a MemNet without persistence as not writable', async () => {
     gw.memnet.persist = false;
     expect(await s.health()).toMatchObject({ readable: true, writable: false, reason: PERSIST_OFF_REASON });
+  });
+
+  const meta = { tool: 't', summary: 's', operator_id: 'bob', run_id: 'r' };
+
+  /** The audit log as MemNet holds it, read by a fresh store on its own connection. */
+  async function heldEvents() {
+    const c = new MemnetClient({ transport: new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }) });
+    try { return await new MemnetStore(c, map).readEvents(); } finally { await c.close(); }
+  }
+
+  it('lets exactly one of two stores planned on one head write, across processes (catalog HEAD guard)', async () => {
+    const before = await s.readEvents();
+    const expected = await s.head();
+    const file = (await s.readPart('ex.ex1000'))!;
+    const evA = nextEvent(before.at(-1), { ...edit(principal('alice', 'claude'), REC0, 1), ts: new Date().toISOString() }, signerFor('alice'));
+    const evB = nextEvent(before.at(-1), { ...edit(principal('bob', 'gpt'), REC0, 1), ts: new Date().toISOString() }, signerFor('bob'));
+    const clientB = new MemnetClient({ transport: new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }) });
+    const b = new MemnetStore(clientB, map);
+    // B passes its own stale-head check on the old head; A then writes before B's catalog batch is sent, as another
+    // process would. Only the guard in B's catalog batch can refuse B now.
+    const send = clientB.mutate.bind(clientB);
+    let raced = false;
+    clientB.mutate = async (sid, lines) => {
+      if (!raced && sid === map.getCatalog()!.session_id) {
+        raced = true;
+        const ra = await s.append({ events: [evA], parts: [{ file: file.file, data: { ...file.data, records: [{ ...REC0, version: 2 }] } }], expected, meta });
+        expect(ra.ok).toBe(true);
+      }
+      return send(sid, lines);
+    };
+    try {
+      const rb = await b.append({ events: [evB], parts: [{ file: file.file, data: { ...file.data, records: [{ ...REC0, version: 2, notes: ['b'] }] } }], expected, meta });
+      expect(raced).toBe(true);
+      expect(rb.ok).toBe(false);
+      if (!rb.ok) expect(rb.errors.join()).toMatch(/changed since this write was planned/);
+    } finally {
+      await clientB.close();
+    }
+    const after = await heldEvents();
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.at(-1)!.hash).toBe(evA.hash);
+    expect(await s.head()).toEqual({ last_seq: evA.seq, last_hash: evA.hash });
+  });
+
+  it('runs two overlapping appends on one store in call order, with a continuous chain', async () => {
+    const before = await s.readEvents();
+    const file = (await s.readPart('ex.ex1000'))!;
+    const ev1 = nextEvent(before.at(-1), { ...edit(principal('bob', 'gpt'), REC0, 1), ts: new Date().toISOString() }, signerFor('bob'));
+    const ev2 = nextEvent(ev1, { ...edit(principal('bob', 'gpt'), { ...REC0, version: 2 }, 2), ts: new Date().toISOString() }, signerFor('bob'));
+    const p1 = s.append({ events: [ev1], parts: [{ file: file.file, data: { ...file.data, records: [{ ...REC0, version: 2 }] } }], expected: await s.head(), meta });
+    // planned on the head the first write will produce, and sent before the first has finished
+    const p2 = s.append({ events: [ev2], parts: [{ file: file.file, data: { ...file.data, records: [{ ...REC0, version: 3 }] } }], expected: { last_seq: ev1.seq, last_hash: ev1.hash }, meta });
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1).toMatchObject({ ok: true });
+    expect(r2).toMatchObject({ ok: true });
+    const after = await heldEvents();
+    expect(after.map((e) => e.seq)).toEqual([...before.map((e) => e.seq), ev1.seq, ev2.seq]);
+    after.forEach((e, i) => {
+      expect(e.seq).toBe(i + 1);
+      if (i > 0) expect(e.prev_hash).toBe(after[i - 1].hash);
+    });
+    expect((await s.readPart('ex.ex1000'))!.data.records.map((r) => r.version)).toEqual([3]);
   });
 
   it('never shows session ids to callers', async () => {
