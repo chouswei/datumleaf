@@ -22,7 +22,12 @@ import type { Journal } from './journal.js';
  *   again (a stale head, a lane waiting for rebuild, a store that fell behind) says retryable true.
  * - Rebuild marks. When the store refuses or fails after the journal append, or its part head does not match the
  *   journal afterwards, every lane the write touched is marked for rebuild. Writes to a marked lane are refused, and
- *   health() reports not writable, until #19 rebuilds it and calls clearRebuild.
+ *   health() reports not writable, until #19 rebuilds it and calls clearRebuild. The messages say which case it was:
+ *   after a store refusal or throw the journaled seqs are not applied; after a head mismatch the store did apply the
+ *   write, but its part head disagrees with the journal.
+ *
+ * add_part writes a part file, so it takes that part's lane, not CATALOG_LANE. Issue #18 asks for the catalog queue
+ * there; this is flagged for the owner to confirm in review.
  *
  * The audit chain is global (one seq, one prev_hash), so after its lanes a write also takes one global commit lane
  * for the journal and store step. That step is serial across all parts; writes to other parts queue only on it, and a
@@ -273,17 +278,26 @@ export class GuardedStore implements StorePort {
         behind.push(`${lane}: the store head cannot be read: ${message(err)}`);
       }
     }
-    if (behind.length) return this.fail(lanes, journaled, `the store does not match the journal: ${behind.join('; ')}`);
+    if (behind.length) return this.fail(lanes, journaled, `the store does not match the journal: ${behind.join('; ')}`, true);
 
     return { ...applied, head: journaled.length ? headOf(journaled) : applied.head, events: journaled.length ? journaled : applied.events };
   }
 
-  /** After the journal append: mark every lane the write touched for rebuild and say which seqs the journal holds. */
-  private fail(lanes: string[], journaled: HistoryEvent[], why: string): GuardedAppendResult {
+  /**
+   * After the journal append: mark every lane the write touched for rebuild and say which seqs the journal holds.
+   * `applied` is true when the store took the write but its part head then disagreed with the journal; false when the
+   * store refused or threw, so the journaled seqs were not applied.
+   */
+  private fail(lanes: string[], journaled: HistoryEvent[], why: string, applied = false): GuardedAppendResult {
     const seqs = journaled.map((e) => e.seq);
     const held = seqs.length === 0 ? 'the write (no events)' : seqs.length === 1 ? `journaled seq ${seqs[0]}` : `journaled seqs ${seqs.join(', ')}`;
-    const reason = `${held} did not reach the store (${why})`;
+    const reason = applied
+      ? `${held} was applied, but the store head disagrees with the journal (${why})`
+      : `${held} did not reach the store (${why})`;
     for (const lane of lanes) if (!this.rebuild.has(lane)) this.rebuild.set(lane, reason);
-    return { ok: false, retryable: true, rebuild: [...lanes], errors: [`${held} is in the journal but not in the store; ${lanes.join(', ')} marked for rebuild: ${why}`] };
+    const what = applied
+      ? `${held} was applied to the store, but its part head disagrees with the journal`
+      : `${held} is in the journal but not in the store`;
+    return { ok: false, retryable: true, rebuild: [...lanes], errors: [`${what}; ${lanes.join(', ')} marked for rebuild: ${why}`] };
   }
 }
