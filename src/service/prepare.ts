@@ -63,7 +63,7 @@ export interface PreparedResult extends Json {
 export type HostedReject = Envelope & { error: HostedErrorCode; retryable: boolean };
 
 export type HostedErrorCode =
-  | 'invalid_request' | 'unknown_key' | 'key_revoked' | 'service_key' | 'store_not_writable' | 'rejected'
+  | 'invalid_request' | 'unknown_key' | 'key_revoked' | 'service_key' | 'store_not_writable' | 'store_unavailable' | 'rejected'
   | 'prepare_unknown' | 'prepare_expired' | 'prepare_reused' | 'wrong_key' | 'bad_signature' | 'chain_moved';
 
 export type PrepareResult = PreparedResult | HostedReject | Envelope;
@@ -161,6 +161,10 @@ export async function prepareNow(ctx: HostedCtx, req: HostedWriteRequest): Promi
   if (typeof req.idempotency_key !== 'string' || !req.idempotency_key) errors.push('idempotency_key is required');
   if (errors.length) return hostedReject('invalid_request', errors);
 
+  // a write reads health once, before the view: a store answering from a fallback (#20) refuses at once, retryably
+  const h = req.dry_run ? undefined : await ctx.store.health();
+  if (h?.degraded) return hostedReject('store_unavailable', [h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from a fallback`], { retryable: true });
+
   const view = await loadView(ctx);
   const reg = view.store.registry;
   const found = contributorKey(reg, req.key_id, ctx.now());
@@ -171,8 +175,7 @@ export async function prepareNow(ctx: HostedCtx, req: HostedWriteRequest): Promi
   }
   const who: Principal = { operator_id: key.operator_id, credential: credentialOf(key.key_id), run_id: req.run_id, agent_attestation: req.agent_attestation };
 
-  if (!req.dry_run) {
-    const h = await ctx.store.health();
+  if (h) {
     if (!h.writable) return hostedReject('store_not_writable', [h.reason ?? `the ${ctx.store.kind} store is not writable`], { retryable: true });
     // idempotency: a stored write with this key returns its original result; a live prepare for it is handed out again
     const again = replayOf(ctx, view, who.operator_id, req.idempotency_key);
