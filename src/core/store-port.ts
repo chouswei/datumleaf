@@ -102,6 +102,11 @@ export interface StoreHealth {
   /** why the store is not writable (or not readable), in words a caller can act on */
   reason?: string;
   head: StoreHead;
+  /**
+   * Set only by a store that is answering reads from a fallback (#20: the primary is unavailable). It always comes with
+   * writable false and a reason. as_of is the fallback's last global seq: the reads are true as of that audit event.
+   */
+  degraded?: { as_of: number };
   /** implementation details, e.g. { branch: "work" } */
   detail: Record<string, string | number | boolean>;
 }
