@@ -2,6 +2,7 @@
 // check, the per-part rev check (partRevs), and the mirror hook after commit. Hosted writes go through prepare, the
 // contributor signs (test/fixtures/keys.ts), submit, as in test/service-hosted-writes.test.ts. Fake data and test keys only.
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,9 @@ import { SqliteStore, type MirrorCommit } from '../src/sqlite/store.js';
 import { edit, principal, record, stripState } from './fixtures/factory.js';
 import { keyIdFor, signerFor } from './fixtures/keys.js';
 import { REC0, REC1100, ids, makeStore, type Who } from './fixtures/store.js';
+
+// as in src/sqlite/store.ts: vitest cannot load a static import of node:sqlite
+const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
 
 const T0 = Date.parse('2030-01-01T09:00:00.000Z'); // later than the fixture's events
 const FIXTURE_HEAD = 3; // the fixture holds 3 audit events (test/fixtures/store.ts)
@@ -43,6 +47,27 @@ afterEach(() => {
   try { s?.close(); } catch { /* already closed */ }
   for (const d of [dir, dbDir]) rmSync(d, { recursive: true, force: true });
 });
+
+/** Rows of `sql` read on a second connection to the store's database file, as plain objects. */
+function dbRows(sql: string, ...params: (string | number)[]): Record<string, unknown>[] {
+  const db = new DatabaseSync(dbFile, { readOnly: true });
+  try {
+    return db.prepare(sql).all(...params).map((r) => ({ ...r }));
+  } finally {
+    db.close();
+  }
+}
+
+/** A promise the test settles by hand. */
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+/** Let every pending promise callback run (one macrotask turn; no timer). */
+const flush = () => new Promise<void>((r) => setImmediate(r));
 
 function useStore(store: SqliteStore) {
   s = store;
@@ -320,5 +345,92 @@ describe('SqliteStore: the mirror hook after commit', () => {
     await s.setMirror('ex.ex1000', 'session-a (fake)', (await s.partRev('ex.ex1000'))!);
     expect(await s.pendingMirror()).toEqual([]);
     expect((await s.health()).detail.mirror_error).toBeUndefined();
+  });
+
+  it("mirroredSeq does not pass commit A while its hook runs, though B's hook settles first; when A then fails, A stays pending", async () => {
+    const hooks = new Map<string, ReturnType<typeof deferred>>();
+    useStore(await openStore({ onCommitted: (c) => { const d = deferred(); hooks.set(c.partIds.join(), d); return d.promise; } }));
+    await s.setMirroredSeq(FIXTURE_HEAD);
+    const a = await s.append(await editRec0(s)); // commit A: audit #4
+    const b = await s.append(await editRec1100(s)); // commit B: audit #5
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect([a.head.last_seq, b.head.last_seq]).toEqual([FIXTURE_HEAD + 1, FIXTURE_HEAD + 2]);
+    await vi.waitFor(() => expect([...hooks.keys()].sort()).toEqual(['ex.ex1000', 'ex.ex1100']));
+
+    hooks.get('ex.ex1100')!.resolve(); // B's hook settles while A's is still running
+    await flush();
+    expect(await s.mirroredSeq()).toBe(FIXTURE_HEAD);
+    expect(await s.pendingMirror()).toEqual(['ex.ex1000', 'ex.ex1100']);
+    expect((await s.health()).detail.mirror_error).toBeUndefined();
+
+    hooks.get('ex.ex1000')!.reject(new Error('mirror down for commit A (fake)'));
+    await vi.waitFor(async () => expect(String((await s.health()).detail.mirror_error ?? '')).toMatch(/mirror down for commit A/));
+    // A's part is kept in mirror_failed, so B's success now moves mirroredSeq, and A alone is pending
+    expect(await s.mirroredSeq()).toBe(b.head.last_seq);
+    expect(await s.pendingMirror()).toEqual(['ex.ex1000']);
+    s.close();
+    useStore(SqliteStore.open(dbFile));
+    expect(await s.mirroredSeq()).toBe(b.head.last_seq);
+    expect(await s.pendingMirror()).toEqual(['ex.ex1000']);
+  });
+});
+
+describe('SqliteStore: what a rewrite leaves in the tables, and what it refuses', () => {
+  beforeEach(async () => useStore(await openStore()));
+
+  it('after a record goes to a new version, only the newest version has records.current = 1', async () => {
+    const versions = () => dbRows('SELECT version, current FROM records WHERE spec_id = ? ORDER BY version', REC0.spec_id);
+    expect(versions()).toEqual([{ version: 1, current: 1 }]);
+    expect((await s.append(await editRec0(s))).ok).toBe(true);
+    expect(versions()).toEqual([{ version: 1, current: 0 }, { version: 2, current: 1 }]);
+    // every spec id has exactly one current version
+    expect(dbRows('SELECT spec_id FROM records GROUP BY spec_id HAVING sum(current) <> 1')).toEqual([]);
+  });
+
+  it('after a part is rewritten, catalog_fts holds exactly one row for it', async () => {
+    const ftsRows = (id: string) => dbRows('SELECT part_id, family FROM catalog_fts WHERE part_id = ?', id);
+    expect(ftsRows('ex.ex1000')).toEqual([{ part_id: 'ex.ex1000', family: 'EX1000' }]);
+    expect((await s.append(await editRec0(s))).ok).toBe(true);
+    expect((await s.append(await editRec0(s, 'edited again'))).ok).toBe(true);
+    expect(ftsRows('ex.ex1000')).toEqual([{ part_id: 'ex.ex1000', family: 'EX1000' }]);
+    expect(dbRows('SELECT count(*) AS n FROM catalog_fts')).toEqual([{ n: 3 }]); // one row for each of the 3 parts
+  });
+
+  it('refuses a part or source file path outside data/parts/ or data/sources/, or with .., and writes nothing', async () => {
+    const src = (await s.readCatalog()).sources[0];
+    expect(src.file).toBe('data/sources/ex-ds-1.json');
+    const badParts = ['data/sources/ex/ex1000.json', 'data/parts/../parts/ex/ex1000.json', 'data/parts/ex/../../ex1000.json', 'elsewhere/ex/ex1000.json', '/tmp/data/parts/ex/ex1000.json'];
+    const badSources = ['data/parts/ex-ds-1.json', 'data/sources/../sources/ex-ds-1.json', 'docs/ex-ds-1.json'];
+    const before = await observed(s);
+    const fileRows = () => [...dbRows('SELECT file FROM parts ORDER BY file'), ...dbRows('SELECT file FROM sources ORDER BY file')];
+    const filesBefore = fileRows();
+    for (const [kind, file] of [...badParts.map((f) => ['parts', f] as const), ...badSources.map((f) => ['sources', f] as const)]) {
+      const w = await editRec0(s);
+      const write: StoreWrite = kind === 'parts'
+        ? { ...w, parts: [{ ...w.parts![0], file }] }
+        : { ...w, sources: [{ file, data: src.data }] };
+      const r = await s.append(write);
+      expect(r.ok, `${kind} ${file}`).toBe(false);
+      if (!r.ok) expect(r.errors).toEqual([`${file}: not a path under data/${kind}/ ending in .json`]);
+      expect(await observed(s)).toEqual(before);
+      expect(fileRows()).toEqual(filesBefore);
+    }
+    // the same write with the part's own path applies
+    expect((await s.append(await editRec0(s))).ok).toBe(true);
+  });
+
+  it('importData into a store that already holds data throws and changes nothing', async () => {
+    const before = await observed(s);
+    const ex = (await s.readPart('ex.ex2000'))!;
+    // data that does not clash with what is stored: only an empty-store check can refuse it
+    const fresh: StoreData = {
+      parts: [{ file: 'data/parts/ex/ex3000.json', data: { ...ex.data, part: { ...ex.data.part, id: 'ex.ex3000', family: 'EX3000' } } }],
+      sources: [], events: [], loadErrors: [],
+    };
+    await expect(s.importData(fresh)).rejects.toThrow(/not empty/);
+    expect(await observed(s)).toEqual(before);
+    await expect(s.importData(loadData(dir))).rejects.toThrow(/not empty/);
+    expect(await observed(s)).toEqual(before);
   });
 });
