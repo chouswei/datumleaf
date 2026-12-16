@@ -9,7 +9,7 @@ import {
 import type { HistoryEvent, PartFile, Source, SpecRecord } from '../core/types.js';
 
 // vitest 2.1.9 cannot load a static `import ... from 'node:sqlite'`, so the module is required at run time; node:sqlite
-// needs Node 22 or later.
+// needs Node 22.5 or later, which is what package.json engines asks for.
 const { DatabaseSync: Database } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
 
 /** What a commit hands the mirror hook: the parts the write touched and the head it left. */
