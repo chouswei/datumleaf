@@ -8,6 +8,8 @@ export interface View {
   store: Store;
   R: ReplayResult;
   sources: Map<string, Source>;
+  /** set when the snapshot this view was built from came from a store's fallback (#20); as_of is that data's last seq */
+  degraded?: { as_of: number };
 }
 
 export type Json = Record<string, any>;
@@ -18,10 +20,15 @@ export function viewOf(store: Store): View {
   return { store, R, sources };
 }
 
-/** Config from the data root, data from the store (one snapshot, so a call never sees half a write). */
+/**
+ * Config from the data root, data from the store (one snapshot, so a call never sees half a write). The snapshot's own
+ * degraded mark goes on the view, so answers built from it are marked by the source that answered.
+ */
 export async function loadView(ctx: { root: string; store: StorePort }): Promise<View> {
   const config = loadConfig(ctx.root);
-  return viewOf({ root: ctx.root, ...config, ...(await ctx.store.snapshot()) });
+  const { degraded, ...data } = await ctx.store.snapshot();
+  const view = viewOf({ root: ctx.root, ...config, ...data });
+  return degraded ? { ...view, degraded } : view;
 }
 
 export class ToolError extends Error {}
