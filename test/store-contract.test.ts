@@ -12,6 +12,7 @@ import {
 } from '../src/core/index.js';
 import { MemnetClient, MemnetStore, TcpGatewayTransport } from '../src/memnet/index.js';
 import { SessionMap } from '../src/service/session-map.js';
+import { SqliteStore } from '../src/sqlite/store.js';
 import { FakeGateway } from './fixtures/fake-memnet.js';
 import { SHA2, edit, principal, source } from './fixtures/factory.js';
 import { signerFor } from './fixtures/keys.js';
@@ -50,6 +51,24 @@ const IMPLEMENTATIONS: { name: string; make: () => Promise<Harness> }[] = [
           await client.close();
           await gw.stop();
           for (const d of [dir, mapDir]) rmSync(d, { recursive: true, force: true });
+        },
+      };
+    },
+  },
+  {
+    // a temp file database (WAL), loaded from the fixture (src/sqlite/store.ts)
+    name: 'SqliteStore',
+    make: async () => {
+      const dir = makeStore();
+      const dbDir = mkdtempSync(path.join(os.tmpdir(), 'datumleaf-sqlite-contract-'));
+      const store = SqliteStore.open(path.join(dbDir, 'datumleaf.db'));
+      await store.importData(loadData(dir));
+      return {
+        store,
+        makeReadOnly: async () => store.setWritable(false, 'the sqlite store is read-only for this test'),
+        cleanup: () => {
+          store.close();
+          for (const d of [dir, dbDir]) rmSync(d, { recursive: true, force: true });
         },
       };
     },
