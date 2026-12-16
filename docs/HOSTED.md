@@ -99,10 +99,10 @@ Today MemNet cannot be switched on: `version_pin` in `config/memnet.json` is `UN
 
 3. `submit_write` with `{ "prepare_id": "...", "key_id": "...", "signature": "<base64>" }`. On success: `ok: true`, `effect: "applied"`, `audit_id` (the event's seq).
 
-A rejected write has `ok: false`, `effect: "rejected"`, the messages in `validation.errors`, and two more fields: `error` (a code) and `retryable`. `retryable: true` means the same step can succeed later without changing the request; `false` means something must change first (the request, the key, the signature, or a new prepare).
+A rejected write has `ok: false`, `effect: "rejected"`, the messages in `validation.errors`, and two more fields: `error` (a code) and `retryable`. The one exception is `store_unavailable`, whose code is in `error_code` instead of `error` (the same field the local write tools use for it). `retryable: true` means the same step can succeed later without changing the request; `false` means something must change first (the request, the key, the signature, or a new prepare).
 
 - `chain_moved` (retryable): another write took the seq first. Nothing was written. The reply carries `prepared`, a freshly prepared event: sign its `signing_text` and submit its `prepare_id`.
-- `store_unavailable` (retryable): SQLite is down and the service is degraded. Nothing was written or queued, and the prepare stays usable until it expires; try again later.
+- `store_unavailable` (retryable, in `error_code`: `{"ok": false, "error_code": "store_unavailable", "retryable": true}`): SQLite is down and the service is degraded. Nothing was written or queued, and the prepare stays usable until it expires; try again later.
 - `internal` (not retryable): an unexpected failure in the service. The reply says only `internal error`; the detail goes to the service's stderr, never to the client.
 - Others: `invalid_request`, `unknown_key`, `key_revoked`, `service_key`, `wrong_key`, `bad_signature` (the prepare stays usable), `prepare_unknown` (never issued, long expired, or the service restarted: prepares live in memory), `prepare_expired` (retryable: prepare again), `prepare_reused`, `store_not_writable` (retryable), `rejected`.
 
@@ -113,7 +113,7 @@ The same `idempotency_key` from the same operator returns the original result an
 A timer probes SQLite every `DATUMLEAF_CHECK_EVERY_MS`. If SQLite fails, the service is degraded until the probe passes again:
 
 - Reads are answered from the snapshot checkout, and each answer carries `degraded: true` and `as_of` (the last seq of that snapshot).
-- Every write is refused with `store_unavailable`, `retryable: true`.
+- Every write is refused with `error_code: "store_unavailable"`, `retryable: true`.
 - `/healthz` says so. Its fields: `ok`, `mode` (`normal` or `degraded`), `sqlite` (`{ ok: true }` or `{ ok: false, error: "sqlite_unavailable" }`, a fixed reason: the SQLite error text is never shown), `memnet` (`null` when MemNet is off, else `{ up }`), `head` (`last_seq`, `last_hash`), and, only when degraded, `degraded: true` and `as_of`.
 
 ```json

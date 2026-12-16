@@ -370,9 +370,11 @@ describe('hosted MCP over HTTP: startHosted', () => {
     refuseMetaWrites();
     await vi.waitFor(async () => expect((await healthz(h.url)).body.mode).toBe('degraded'), { timeout: 3000, interval: 25 });
     const p = await call('prepare_write', { ...prepareArgs('dispute', disputeRec0), idempotency_key: 'outage-prepare' });
-    expect(p, JSON.stringify(p)).toMatchObject({ ok: false, error: 'store_unavailable', retryable: true });
+    expect(p, JSON.stringify(p)).toMatchObject({ ok: false, error_code: 'store_unavailable', retryable: true });
+    expect(p).not.toHaveProperty('error');
     const s = await call('submit_write', { prepare_id: before.prepare_id, key_id: before.key_id, signature: signerFor('bob').sign(before.signing_text) });
-    expect(s, JSON.stringify(s)).toMatchObject({ ok: false, error: 'store_unavailable', retryable: true });
+    expect(s, JSON.stringify(s)).toMatchObject({ ok: false, error_code: 'store_unavailable', retryable: true });
+    expect(s).not.toHaveProperty('error');
     const check = new DatabaseSync(dbFile, { readOnly: true });
     try {
       expect((check.prepare('SELECT count(*) AS n FROM events').get() as { n: number }).n).toBe(FIXTURE_HEAD);
