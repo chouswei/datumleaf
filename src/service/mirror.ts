@@ -1,7 +1,9 @@
 // Mirror (#19): SQLite is the authority; a MirrorTarget (MemNet in production) holds hot parts as a cache. ensureLoaded
 // reloads a part from SQLite when it has no mirror row, when the mirror's rev is behind the part's rev, or when the
-// target no longer holds the session. Concurrent calls for one part share one in-flight load. catchUp reloads the hot
-// parts that SQLite lists as pending and advances mirroredSeq only when every one of them made it.
+// target no longer holds the session. Concurrent calls for one part share one in-flight load; a call that joined one
+// re-checks the part's rev when it lands and reloads if a write moved it, so no call answers with a rev older than the
+// one it saw at its start. A load sends the rev, part and events read between two equal reads of the rev. catchUp
+// reloads the hot parts that SQLite lists as pending and advances mirroredSeq only when every one of them made it.
 import type { LoadedFile } from '../core/store.js';
 import type { HistoryEvent, PartFile } from '../core/types.js';
 import type { SqliteStore } from '../sqlite/store.js';
@@ -40,10 +42,31 @@ export class Mirror {
     return this.loadCount;
   }
 
-  /** Make sure the target holds the part at its current rev, loading it from SQLite when it does not. */
+  /**
+   * Make sure the target holds the part at its current rev, loading it from SQLite when it does not. A call that finds
+   * a load in flight joins it, then re-checks the part's rev; if a write moved it past the joined result's rev, the
+   * call reloads (or joins the newer load) before it answers.
+   */
   ensureLoaded(partId: string): Promise<EnsureResult> {
     const running = this.inFlight.get(partId);
-    if (running) return running;
+    if (running) return this.joined(partId, running);
+    return this.start(partId);
+  }
+
+  private async joined(partId: string, running: Promise<EnsureResult>): Promise<EnsureResult> {
+    const r = await running;
+    if (!r.ok) return r;
+    let rev: number | undefined;
+    try {
+      rev = await this.store.partRev(partId);
+    } catch (e) {
+      return { ok: false, error: `mirror of ${partId} failed: ${message(e)}`, retryable: true };
+    }
+    if (rev === undefined || rev <= r.rev) return r;
+    return this.ensureLoaded(partId);
+  }
+
+  private start(partId: string): Promise<EnsureResult> {
     const p = this.ensureNow(partId).finally(() => {
       if (this.inFlight.get(partId) === p) this.inFlight.delete(partId);
     });
@@ -73,15 +96,27 @@ export class Mirror {
 
   private async ensureNow(partId: string): Promise<EnsureResult> {
     try {
-      const rev = await this.store.partRev(partId);
+      let rev = await this.store.partRev(partId);
       if (rev === undefined) return { ok: false, error: `unknown part: ${partId}`, retryable: false };
       const m = await this.store.mirrorOf(partId);
       if (m && m.rev >= rev && (await this.target.holds(m.session_id))) {
         return { ok: true, session_id: m.session_id, rev: m.rev, loaded: false };
       }
-      const part = await this.store.readPart(partId);
-      if (!part) return { ok: false, error: `unknown part: ${partId}`, retryable: false };
-      const events = await this.store.readEvents(partId);
+      // read the part and its events, then the rev again: if a write landed in between, read once more at the new rev
+      let part: LoadedFile<PartFile> | undefined;
+      let events: HistoryEvent[];
+      for (let attempt = 0; ; attempt++) {
+        part = await this.store.readPart(partId);
+        if (!part) return { ok: false, error: `unknown part: ${partId}`, retryable: false };
+        events = await this.store.readEvents(partId);
+        const after = await this.store.partRev(partId);
+        if (after === undefined) return { ok: false, error: `unknown part: ${partId}`, retryable: false };
+        if (after === rev) break;
+        if (attempt >= 1) {
+          return { ok: false, error: `mirror of ${partId} failed: the part changed while it was read (rev ${rev}, then ${after}); retry`, retryable: true };
+        }
+        rev = after;
+      }
       this.loadCount++;
       const sid = await this.target.load(part, events, rev);
       await this.store.setMirror(partId, sid, rev);
