@@ -6,8 +6,8 @@
 // fallback's last seq), and every append is refused with nothing written anywhere and nothing queued. MemNet is only
 // watched: a MemNet outage never makes the store degraded, and when MemNet comes back (down, then up) check() runs the
 // mirror's catchUp so MemNet gets every write made while it was down.
-import type { LoadedFile, StoreData } from '../core/store.js';
-import type { StoreAppendResult, StoreCatalog, StoreHead, StoreHealth, StorePort, StoreWrite } from '../core/store-port.js';
+import type { LoadedFile } from '../core/store.js';
+import { headOf, type StoreAppendResult, type StoreCatalog, type StoreHead, type StoreHealth, type StorePort, type StoreSnapshot, type StoreWrite } from '../core/store-port.js';
 import type { HistoryEvent, PartFile } from '../core/types.js';
 import type { SqliteStore } from '../sqlite/store.js';
 import type { CatchUpResult, Mirror } from './mirror.js';
@@ -102,17 +102,20 @@ export class DegradedStore implements StorePort {
 
   // ---- reads -------------------------------------------------------------------------------------------------------
 
-  /** Normal mode: the primary; if it throws, check() and answer from the fallback. Degraded mode: the fallback. */
-  private async read<T>(f: (s: StorePort) => Promise<T>): Promise<T> {
+  /**
+   * Normal mode: the primary; if it throws, check() and answer from the fallback. Degraded mode: the fallback. `f` is
+   * told whether it runs on the fallback.
+   */
+  private async read<T>(f: (s: StorePort, fromFallback: boolean) => Promise<T>): Promise<T> {
     if (this.current === 'normal') {
       try {
-        return await f(this.primary);
+        return await f(this.primary, false);
       } catch (e) {
         const c = await this.check();
         if (c.mode === 'normal') throw e; // SQLite works: the error is the read's own, not an outage
       }
     }
-    return f(this.fallback);
+    return f(this.fallback, true);
   }
 
   readCatalog(): Promise<StoreCatalog> {
@@ -131,8 +134,16 @@ export class DegradedStore implements StorePort {
     return this.read((s) => s.head(partId));
   }
 
-  snapshot(): Promise<StoreData> {
-    return this.read((s) => s.snapshot());
+  /**
+   * A snapshot from the fallback carries degraded, as_of the last seq of that same data, so the mark goes with the
+   * source that answered whatever the mode is by the time the caller looks. A snapshot from SQLite carries none.
+   */
+  snapshot(): Promise<StoreSnapshot> {
+    return this.read(async (s, fromFallback) => {
+      const data = await s.snapshot();
+      if (!fromFallback) return data;
+      return { ...data, degraded: { as_of: headOf(data.events).last_seq } };
+    });
   }
 
   async health(): Promise<StoreHealth> {
@@ -168,8 +179,9 @@ export class DegradedStore implements StorePort {
   // ---- writes ------------------------------------------------------------------------------------------------------
 
   /**
-   * Refused in degraded mode, or when SQLite fails its probe at write time: errors ['store_unavailable: ...'], nothing
-   * written to either store, nothing queued (the caller retries). Otherwise the primary's append.
+   * Refused in degraded mode, or when SQLite fails its probe at write time: code 'store_unavailable' and errors
+   * ['store_unavailable: ...'], nothing written to either store, nothing queued (the caller retries). Otherwise the
+   * primary's append.
    */
   async append(write: StoreWrite): Promise<StoreAppendResult> {
     if (this.current === 'degraded') return this.refused();
@@ -183,7 +195,7 @@ export class DegradedStore implements StorePort {
   }
 
   private refused(): StoreAppendResult {
-    return { ok: false, errors: [this.unavailable()] };
+    return { ok: false, errors: [this.unavailable()], code: 'store_unavailable' };
   }
 
   private unavailable(): string {
