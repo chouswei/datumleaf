@@ -84,6 +84,9 @@ async function submitNow(ctx: HostedCtx, req: SubmitRequest): Promise<SubmitResu
   if (staged.errors.length) return hostedReject('rejected', staged.errors, { extra: p.plan.extra, warnings: staged.warnings });
   const res = await commitStaged(ctx.store, view, staged, { tool: p.request.tool, summary: p.plan.summary, operator_id: key.operator_id, run_id: p.request.run_id });
   if (!res.ok) {
+    // #20: the store's primary failed after the health gate passed; nothing was written, so the prepare stays usable and
+    // the head is not compared (it would be the fallback's and read as a moved chain)
+    if (res.code === 'store_unavailable') return hostedReject('store_unavailable', res.errors, { retryable: true, extra: p.plan.extra, warnings: staged.warnings });
     if (!sameHead(await ctx.store.head(), p.expected)) return chainMoved(ctx, p); // another process wrote first
     return hostedReject('rejected', res.errors, { extra: p.plan.extra, warnings: staged.warnings });
   }
