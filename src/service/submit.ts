@@ -1,6 +1,6 @@
 import { verify as edVerify } from 'node:crypto';
 import { headOf, nextEvent, signingText, verifyIdentity, type HistoryEvent } from '../core/index.js';
-import { commitStaged, serial, stagePlan, type Envelope } from '../server/apply.js';
+import { commitStaged, serial, stagePlan, storeUnavailable, type Envelope } from '../server/apply.js';
 import { loadView } from '../server/view.js';
 import { contributorKey, hostedReject, prepareNow, sweep, type HostedCtx, type HostedReject, type Pending } from './prepare.js';
 
@@ -48,6 +48,10 @@ async function submitNow(ctx: HostedCtx, req: SubmitRequest): Promise<SubmitResu
   if (ctx.now() >= p.expires_at) return hostedReject('prepare_expired', [`this prepare_id expired at ${new Date(p.expires_at).toISOString()}; prepare again`], { retryable: true });
   if (req.key_id !== p.key_id) return hostedReject('wrong_key', [`this prepare_id was prepared for key ${p.key_id.slice(0, 12)}…, not ${String(req.key_id).slice(0, 12)}…`]);
 
+  // health once, before the view: a store answering from a fallback (#20) refuses at once, retryably; the prepare stays usable
+  const h = await ctx.store.health();
+  if (h.degraded) return storeUnavailable([h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from a fallback`]);
+
   const view = await loadView(ctx);
   const reg = view.store.registry;
   const found = contributorKey(reg, p.key_id, ctx.now());
@@ -63,7 +67,6 @@ async function submitNow(ctx: HostedCtx, req: SubmitRequest): Promise<SubmitResu
   }
   if (!good) return hostedReject('bad_signature', ['the signature does not verify against this key over the prepared signing_text (altered bytes or another key)']);
 
-  const h = await ctx.store.health();
   if (!h.writable) return hostedReject('store_not_writable', [h.reason ?? `the ${ctx.store.kind} store is not writable`], { retryable: true });
   if (!sameHead(headOf(view.store.events), p.expected)) return chainMoved(ctx, p);
 
@@ -81,6 +84,9 @@ async function submitNow(ctx: HostedCtx, req: SubmitRequest): Promise<SubmitResu
   if (staged.errors.length) return hostedReject('rejected', staged.errors, { extra: p.plan.extra, warnings: staged.warnings });
   const res = await commitStaged(ctx.store, view, staged, { tool: p.request.tool, summary: p.plan.summary, operator_id: key.operator_id, run_id: p.request.run_id });
   if (!res.ok) {
+    // #20: the store's primary failed after the health gate passed; nothing was written, so the prepare stays usable and
+    // the head is not compared (it would be the fallback's and read as a moved chain)
+    if (res.code === 'store_unavailable') return storeUnavailable(res.errors, p.plan.extra, staged.warnings);
     if (!sameHead(await ctx.store.head(), p.expected)) return chainMoved(ctx, p); // another process wrote first
     return hostedReject('rejected', res.errors, { extra: p.plan.extra, warnings: staged.warnings });
   }
