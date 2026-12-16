@@ -1,0 +1,21 @@
+# Decision: what of the write guard stays under the SQLite store
+
+Issue: #67. Follows the owner's decision of 2026-12-16 that SQLite is the authority and MemNet is a cache (`docs/design/storage-hybrid-sqlite-memnet.md`, section 3.4). This records what of the write guard (PR #54, `src/service/write-guard.ts`) is kept, removed or replaced now that the SQLite store (PR #69, `src/sqlite/store.ts`) is merged.
+
+## Summary
+
+Nothing of the write guard is kept. `src/service/write-guard.ts` and its test `test/service-write-guard.test.ts` are removed as dead code: nothing imported `GuardedStore` but its own test, and the hosted service (open PRs #75 to #77) uses `SqliteStore` with a `DegradedStore`, never `GuardedStore`.
+
+`SqliteStore.append` does in one `BEGIN IMMEDIATE` transaction what the guard did in lanes: the writable check, the global head check, the per-part `rev` check, the chain check, the inserts, `verify` on the data as it would be stored, and a rollback on any refusal or throw. Writes are serial in one process.
+
+| Part of the write guard | Under SQLite | Tests that now cover it |
+|---|---|---|
+| Per-part lanes and `runExclusive` | Removed. Replaced by the serial SQLite transaction with the per-part `rev` check. Nothing needs to hold one part any more. | `test/sqlite-store.test.ts`: "lands 10 concurrent hosted writers to one part as consecutive seqs after the fixture head, with an intact chain"; "refuses a write whose partRevs are stale, writing nothing, even on the current global head"; "gives exactly 1 success among 3 submits prepared on one head; the others get chain_moved and nothing more is stored". `test/store-contract.test.ts` (SqliteStore): "refuses a write planned on a stale head, and changes nothing"; "lets exactly one of two writers planned on the same head win"; "refuses events that do not continue the chain, and changes nothing". |
+| Journal first, against the file journal | Removed from the write path. The SQLite `events` table is the write path's record, written in the same transaction as the records and the catalogue. The file journal (`src/service/journal.ts`) stays for the nightly snapshot (#22) until the owner decides open question 1 of the design note. | `test/sqlite-store.test.ts`: "a verify error leaves no event, record, part or catalogue change"; "a throw inside the transaction leaves no event, record, part or catalogue change". `test/store-contract.test.ts` (SqliteStore): "undoes the write when verify reports errors, and passes verify the data as stored"; "reads the global log in seq order with an intact chain, and the events of one part". |
+| In-memory rebuild marks | Removed. Replaced by the `mirror` table, `mirror_failed` and the #19 reload (open PR #75). A mirror failure never fails a write; the part stays listed until it is mirrored at its current rev, across a restart too. | `test/sqlite-store.test.ts`: "when onCommitted throws, the write still returns ok, pendingMirror lists the part and health says why"; "when onCommitted rejects, the write still returns ok and the part stays pending"; "when onCommitted resolves, mirroredSeq advances to the head and nothing is pending"; "a later successful mirror of part B does not hide the failed mirror of part A"; "a failed mirror of part A is still pending after a later success and a restart". `test/store-contract.test.ts` (SqliteStore): "refuses every write while the store is not writable, and says why". |
+| The serial commit step, and `add_part` taking the new part's lane | Moot. Every write is serial, and catalogue writes (`add_part`, `add_source`, source disputes) share the same transaction as the log and the records. | `test/sqlite-store.test.ts`: "gives writes to two parts distinct consecutive seqs and bumps each part rev once". `test/store-contract.test.ts` (SqliteStore): "creates a new part and updates a source"; "appends several events in one write, in order". |
+
+## Not changed here
+
+- `src/service/journal.ts`, `src/service/snapshot.ts` and `src/cli/snapshot.ts`: the file journal still feeds the nightly snapshot. Whether to keep it or let `events` be the only journal is the owner's call (open question 1).
+- The open questions of the design note.
