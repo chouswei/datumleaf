@@ -3,7 +3,7 @@ import {
   credentialOf, headOf, nextEvent, signerOf, signingText,
   type HistoryEvent, type OperatorRegistry, type Principal, type ResolvedKey, type StoreHead, type StorePort,
 } from '../core/index.js';
-import { reject, replayOf, serial, stagePlan, type Built, type Envelope, type Plan } from '../server/apply.js';
+import { reject, replayOf, serial, stagePlan, storeUnavailable, type Built, type Envelope, type Plan, type StoreUnavailable } from '../server/apply.js';
 import { loadView, ToolError, type Json, type View } from '../server/view.js';
 import { commonErrors, type WriteCommon } from '../server/write.js';
 
@@ -59,12 +59,16 @@ export interface PreparedResult extends Json {
   diff: unknown;
 }
 
-/** A rejected hosted write: the usual rejected envelope plus a machine-readable `error` and whether a retry can succeed. */
-export type HostedReject = Envelope & { error: HostedErrorCode; retryable: boolean };
+/**
+ * A rejected hosted write: the usual rejected envelope plus a machine-readable `error` and whether a retry can succeed.
+ * The one exception is store_unavailable (#20), which carries `error_code` (not `error`) and `retryable: true`, the same
+ * shape the local write tools return.
+ */
+export type HostedReject = (Envelope & { error: HostedErrorCode; retryable: boolean }) | StoreUnavailable;
 
 export type HostedErrorCode =
   | 'invalid_request' | 'unknown_key' | 'key_revoked' | 'service_key' | 'store_not_writable' | 'rejected'
-  | 'prepare_unknown' | 'prepare_expired' | 'prepare_reused' | 'wrong_key' | 'bad_signature' | 'chain_moved';
+  | 'prepare_unknown' | 'prepare_expired' | 'prepare_reused' | 'wrong_key' | 'bad_signature' | 'chain_moved' | 'internal';
 
 export type PrepareResult = PreparedResult | HostedReject | Envelope;
 
@@ -106,7 +110,7 @@ export function hostedCtx(o: { root: string; store: StorePort; ttlMs?: number; n
   return { root: o.root, store: o.store, queue: Promise.resolve(), pending: new Map(), cache: new Map(), ttlMs: o.ttlMs ?? DEFAULT_PREPARE_TTL_MS, now: o.now ?? Date.now };
 }
 
-export function hostedReject(error: HostedErrorCode, errors: string[], o: { retryable?: boolean; extra?: Json; warnings?: string[] } = {}): HostedReject {
+export function hostedReject(error: HostedErrorCode, errors: string[], o: { retryable?: boolean; extra?: Json; warnings?: string[] } = {}): Envelope & { error: HostedErrorCode; retryable: boolean } {
   return { ...reject(errors, o.extra ?? {}, o.warnings ?? []), error, retryable: o.retryable ?? false };
 }
 
@@ -161,6 +165,10 @@ export async function prepareNow(ctx: HostedCtx, req: HostedWriteRequest): Promi
   if (typeof req.idempotency_key !== 'string' || !req.idempotency_key) errors.push('idempotency_key is required');
   if (errors.length) return hostedReject('invalid_request', errors);
 
+  // a write reads health once, before the view: a store answering from a fallback (#20) refuses at once, retryably
+  const h = req.dry_run ? undefined : await ctx.store.health();
+  if (h?.degraded) return storeUnavailable([h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from a fallback`]);
+
   const view = await loadView(ctx);
   const reg = view.store.registry;
   const found = contributorKey(reg, req.key_id, ctx.now());
@@ -171,8 +179,7 @@ export async function prepareNow(ctx: HostedCtx, req: HostedWriteRequest): Promi
   }
   const who: Principal = { operator_id: key.operator_id, credential: credentialOf(key.key_id), run_id: req.run_id, agent_attestation: req.agent_attestation };
 
-  if (!req.dry_run) {
-    const h = await ctx.store.health();
+  if (h) {
     if (!h.writable) return hostedReject('store_not_writable', [h.reason ?? `the ${ctx.store.kind} store is not writable`], { retryable: true });
     // idempotency: a stored write with this key returns its original result; a live prepare for it is handed out again
     const again = replayOf(ctx, view, who.operator_id, req.idempotency_key);
