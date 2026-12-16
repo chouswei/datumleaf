@@ -122,6 +122,45 @@ function srcProps(s: LoadedFile<Source>, ord: number): Props {
 interface CatalogHead extends StoreHead { n_events: number; n_writes: number; n_parts: number; n_sources: number }
 interface PartHead extends StoreHead { n_events: number; n_writes: number; n_current: number }
 
+/**
+ * The batch that creates a new part session's rows: PART, one REC per record, one EVT per event and the HEAD, whose
+ * n_writes is `rev` (1 for a new part; the part's rev when a mirror reloads it, #19).
+ */
+export function partSessionBatch(f: LoadedFile<PartFile>, events: HistoryEvent[], rev = 1): string[] {
+  const id = f.data.part.id;
+  const out = [create('PART', { ord: 1, part_id: id, file: f.file, part_b64: b64(partHeader(f)) })];
+  f.data.records.forEach((r, i) => out.push(create('REC', recProps(r, REC_RID_STRIDE + i, 1, i))));
+  for (const e of events) out.push(create('EVT', evtProps(e)));
+  const h = headOf(events);
+  out.push(create('HEAD', { part_id: id, n_events: events.length, last_seq: h.last_seq, last_hash: h.last_hash, n_writes: rev, n_current: f.data.records.length }));
+  return out;
+}
+
+/** The HEAD row of a part session. */
+async function partHeadOf(client: MemnetClient, sid: string, partId: string): Promise<PartHead> {
+  const rows = await client.gqlRead(sid, { label: 'HEAD', match: { part_id: partId }, orderBy: 'n_writes', fields: ['n_events', 'last_seq', 'last_hash', 'n_current'], limit: 2 });
+  if (rows.length !== 1) throw new MemnetError('bad_reply', `the session of ${partId} has ${rows.length} HEAD rows, expected 1`);
+  const r = rows[0];
+  return { last_seq: num(r.last_seq), last_hash: String(r.last_hash), n_events: num(r.n_events), n_writes: num(r.n_writes), n_current: num(r.n_current) };
+}
+
+/** The part file from its session: the header (PART) with the current records (REC, current 'yes') in order. */
+async function loadPartFile(client: MemnetClient, sid: string, partId: string): Promise<LoadedFile<PartFile>> {
+  const rows = await client.gqlRead(sid, { label: 'PART', match: { part_id: partId }, orderBy: 'ord', fields: ['part_b64'], limit: 2 });
+  if (rows.length !== 1) throw new MemnetError('bad_reply', `the session of ${partId} has ${rows.length} PART rows, expected 1`);
+  const header = unb64<LoadedFile<PartFile>>(rows[0].part_b64);
+  const recs = await client.readAll(sid, { label: 'REC', match: { current: 'yes' }, orderBy: 'rid', fields: ['rec_b64'] });
+  header.data.records = recs.map((r) => unb64<SpecRecord>(r.rec_b64));
+  return header;
+}
+
+/** A part session read back: the part file and its rev (the HEAD's n_writes). */
+export async function readPartSession(client: MemnetClient, sid: string, partId: string): Promise<{ part: LoadedFile<PartFile>; rev: number }> {
+  const part = await loadPartFile(client, sid, partId);
+  const h = await partHeadOf(client, sid, partId);
+  return { part, rev: h.n_writes };
+}
+
 /** Apply a write to data in memory: what the store would hold after it. */
 function applyInMemory(d: StoreData, w: StoreWrite): StoreData {
   const parts = new Map(d.parts.map((p) => [p.file, p]));
@@ -162,11 +201,8 @@ export class MemnetStore implements StorePort {
     return { last_seq: num(r.last_seq), last_hash: String(r.last_hash), n_events: num(r.n_events), n_writes: num(r.n_writes), n_parts: num(r.n_parts), n_sources: num(r.n_sources) };
   }
 
-  private async partHead(sid: string, partId: string): Promise<PartHead> {
-    const rows = await this.client.gqlRead(sid, { label: 'HEAD', match: { part_id: partId }, orderBy: 'n_writes', fields: ['n_events', 'last_seq', 'last_hash', 'n_current'], limit: 2 });
-    if (rows.length !== 1) throw new MemnetError('bad_reply', `the session of ${partId} has ${rows.length} HEAD rows, expected 1`);
-    const r = rows[0];
-    return { last_seq: num(r.last_seq), last_hash: String(r.last_hash), n_events: num(r.n_events), n_writes: num(r.n_writes), n_current: num(r.n_current) };
+  private partHead(sid: string, partId: string): Promise<PartHead> {
+    return partHeadOf(this.client, sid, partId);
   }
 
   private async catalogRows(): Promise<{ parts: Row[]; sources: Row[] }> {
@@ -202,14 +238,8 @@ export class MemnetStore implements StorePort {
     return this.loadPart(this.partSid(partId), partId);
   }
 
-  /** The part file from its session: the header (PART) with the current records (REC, current 'yes') in order. */
-  private async loadPart(sid: string, partId: string): Promise<LoadedFile<PartFile>> {
-    const rows = await this.client.gqlRead(sid, { label: 'PART', match: { part_id: partId }, orderBy: 'ord', fields: ['part_b64'], limit: 2 });
-    if (rows.length !== 1) throw new MemnetError('bad_reply', `the session of ${partId} has ${rows.length} PART rows, expected 1`);
-    const header = unb64<LoadedFile<PartFile>>(rows[0].part_b64);
-    const recs = await this.client.readAll(sid, { label: 'REC', match: { current: 'yes' }, orderBy: 'rid', fields: ['rec_b64'] });
-    header.data.records = recs.map((r) => unb64<SpecRecord>(r.rec_b64));
-    return header;
+  private loadPart(sid: string, partId: string): Promise<LoadedFile<PartFile>> {
+    return loadPartFile(this.client, sid, partId);
   }
 
   async readEvents(partId?: string): Promise<HistoryEvent[]> {
@@ -293,17 +323,6 @@ export class MemnetStore implements StorePort {
 
   // ---------- statements ----------
 
-  /** The batch that creates a new part session's rows. */
-  private newPartBatch(f: LoadedFile<PartFile>, events: HistoryEvent[]): string[] {
-    const id = f.data.part.id;
-    const out = [create('PART', { ord: 1, part_id: id, file: f.file, part_b64: b64(partHeader(f)) })];
-    f.data.records.forEach((r, i) => out.push(create('REC', recProps(r, REC_RID_STRIDE + i, 1, i))));
-    for (const e of events) out.push(create('EVT', evtProps(e)));
-    const h = headOf(events);
-    out.push(create('HEAD', { part_id: id, n_events: events.length, last_seq: h.last_seq, last_hash: h.last_hash, n_writes: 1, n_current: f.data.records.length }));
-    return out;
-  }
-
   /** The batch for an existing part session, guarded by its HEAD as read. */
   private partBatch(partId: string, h: PartHead, f: LoadedFile<PartFile> | undefined, events: HistoryEvent[]): string[] {
     const rev = h.n_writes + 1;
@@ -353,7 +372,7 @@ export class MemnetStore implements StorePort {
       for (const f of parts) {
         const sid = await this.client.openSession(PART_SESSION_MAP);
         const evs = byPart.get(f.data.part.id) ?? [];
-        await this.client.mutate(sid, this.newPartBatch(f, evs));
+        await this.client.mutate(sid, partSessionBatch(f, evs));
         opened.push([f.data.part.id, sid, headOf(evs).last_seq]);
       }
       const csid = await this.client.openSession(CATALOG_SESSION_MAP);
@@ -427,7 +446,7 @@ export class MemnetStore implements StorePort {
     for (const pid of touched) {
       const evs = byPart.get(pid) ?? [];
       if (!partRow.has(pid)) {
-        plans.push({ pid, sid: '', batch: this.newPartBatch(fileOf.get(pid)!, evs), lastSeq: headOf(evs).last_seq, isNew: true });
+        plans.push({ pid, sid: '', batch: partSessionBatch(fileOf.get(pid)!, evs), lastSeq: headOf(evs).last_seq, isNew: true });
       } else {
         const sid = this.partSid(pid);
         const h = await this.partHead(sid, pid);
