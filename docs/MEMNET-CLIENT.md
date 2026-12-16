@@ -39,3 +39,5 @@ This work was built without reading the MemNet repository. These parts follow th
 - **Tests** use a fake MemNet behind a fake gateway on a loopback TCP port (`test/fixtures/fake-memnet.ts`), not a real MemNet: MemNet is not installed here and the pin is not set.
 
 Out of scope (issue #17): the write guard queue in the service, rebuild on a miss (#19), outage behaviour and deployment to the Pi.
+
+Since 2026-12-16 the write guard is not planned: SQLite is the authority and `MemnetStore` becomes a mirror (`docs/design/storage-hybrid-sqlite-memnet.md`; `docs/decisions/write-guard-and-sqlite.md`).

@@ -71,6 +71,8 @@ No edges inside a part session: everything in the session belongs to the part, a
 
 **Where the guard lives (split of work).** The Datumleaf API on the droplet is the **only writer** to MemNet. It owns the write guard: a queue for each part, so writes to one part run one at a time, plus a revision check against the journal, which is the last applied seq compared inside the write batch. That batch uses MemNet's conditional writes (`MATCH ... WHERE` with `SET`), which passed 15 of 15 two-writer runs in the gates rerun on 0.22.0. MemNet has no ifRev of its own. The API also owns access control: contributor signatures and roles (section 7a). MemNet is reachable only over Tailscale, and only from the API, so it needs no per-user authorisation of its own. We keep the part-number to `mn_` session-id map, and it is rebuildable from git plus the journal. Pi sizing (about 1 GB of RAM per 1,000 parts), the install and the TCP transport are deploy work for us and Devicor. [read: gates RESULT 2026-12-14, MN-ATOMIC]
 
+> **Superseded (2026-12-16):** the write guard described here (per-part queues, journal first, then a MemNet batch) was built in PR #54 and is removed. Under `docs/design/storage-hybrid-sqlite-memnet.md` a write is one SQLite transaction in `src/sqlite/store.ts`, with the global head check and the per-part `rev` check. See `docs/decisions/write-guard-and-sqlite.md`.
+
 ## 6. Reload on miss (the explicit path)
 
 1. A request for part P looks up P in the registry. No entry, or a MemNet error `session_not_found` or `session_expired`, means a miss.
