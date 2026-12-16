@@ -287,7 +287,8 @@ describe('hosted MCP over HTTP: startHosted', () => {
     await vi.waitFor(async () => expect((await healthz(h.url)).body.mode).toBe('degraded'), { timeout: 3000, interval: 25 });
     const down = (await healthz(h.url)).body;
     expect(down).toMatchObject({ mode: 'degraded', degraded: true, as_of: FIXTURE_HEAD, sqlite: { ok: false }, memnet: null });
-    expect(typeof down.sqlite.error).toBe('string');
+    expect(down.sqlite).toEqual({ ok: false, error: 'sqlite_unavailable' }); // a fixed reason: no raw SQLite text in public
+    expect(JSON.stringify(down)).not.toContain('fake outage');
 
     fault.restore();
     await vi.waitFor(async () => expect((await healthz(h.url)).body.mode).toBe('normal'), { timeout: 3000, interval: 25 });

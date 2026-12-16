@@ -249,11 +249,12 @@ export async function startHosted(config: HostedConfig): Promise<{ url: string; 
     const health = async (): Promise<Json> => {
       const h = await checked.health();
       const mode = h.degraded ? 'degraded' : 'normal';
-      const sqlite = mode === 'degraded' && last.sqlite.ok ? { ok: false, error: h.reason ?? 'sqlite unavailable' } : last.sqlite;
+      // /healthz is public: a fixed reason only, never the SQLite error text (it can name files and paths)
+      const sqliteOk = mode === 'normal' && last.sqlite.ok;
       const out: Json = {
         ok: true,
         mode,
-        sqlite: sqlite.ok ? { ok: true } : { ok: false, error: sqlite.error ?? 'sqlite unavailable' },
+        sqlite: sqliteOk ? { ok: true } : { ok: false, error: 'sqlite_unavailable' },
         memnet: withMemnet ? { up: last.memnet?.up === true } : null,
         head: h.head,
       };
