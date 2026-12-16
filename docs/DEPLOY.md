@@ -59,12 +59,16 @@ WorkingDirectory=/srv/datumleaf/app
 EnvironmentFile=/etc/datumleaf/env
 ExecStart=/usr/bin/node dist/service/http.js
 Restart=on-failure
+RestartPreventExitStatus=2
 NoNewPrivileges=true
 ProtectSystem=strict
+PrivateTmp=true
 ReadWritePaths=/var/lib/datumleaf
 ```
 
-The service listens on `DATUMLEAF_BIND:DATUMLEAF_PORT` and serves `POST /mcp` and `GET /healthz`. A start with a missing or bad variable prints only the variable's name and exits.
+The service listens on `DATUMLEAF_BIND:DATUMLEAF_PORT` and serves `POST /mcp` and `GET /healthz`. A start with a missing or bad variable prints only the variable's name and exits with status 2; `RestartPreventExitStatus=2` stops systemd from restart-looping on a config error that a restart cannot fix. `ProtectSystem=strict` makes the file system read-only, so `PrivateTmp=true` gives the service a writable private `/tmp` for SQLite's temporary files, and `ReadWritePaths` opens the database directory (the `-wal` and `-shm` files sit beside the database).
+
+The hosted service (#21, once merged) refuses to start on a missing or empty database file. Seed a new database first, as `<service-user>`: `npx tsx src/cli/rebuild.ts --from-snapshot /srv/datumleaf/snapshot --db "$DATUMLEAF_DB"`, or restore a backup (section 4). Note the seq of the last event in the seeded or restored database; section 5 checks it.
 
 ### 1.4 Reverse proxy and TLS (outline)
 
@@ -85,7 +89,7 @@ The service listens on `DATUMLEAF_BIND:DATUMLEAF_PORT` and serves `POST /mcp` an
 | `MEMNET_PERSIST` | `full` |
 | `MEMNET_SAVE_ON_EXPIRE` | `1` |
 | `MEMNET_RELOAD_EXPIRED` | `1` |
-| `MEMNET_MAX_SESSIONS` | `<n>`, well above the part count (at the cap MemNet evicts the oldest-touched session; in the hybrid that costs a reload, not data) |
+| `MEMNET_MAX_SESSIONS` | `<n>`, well above the part count. At the cap, the 0.21.4 and master 446a70d builds were measured evicting the oldest-touched session, while MemNet's cap contract says a hard refusal (`docs/BACKEND-MEMNET.md`, sections 8 and 8a); check which against the pinned release. Either way, in the hybrid it costs a reload or a refused open, not data |
 
 - `memnet serve` itself listens on loopback only. The **product gateway** is bound to `<pi-tailnet-ip>:<memnet-port>` (TCP; `--ipc` was removed in 0.22.0), never to `0.0.0.0` or a public address.
 - **One product credential** for Datumleaf. The gateway keeps only its **hash**; the plain value lives only in the droplet's `/etc/datumleaf/env`. Generating it and placing both halves is Devicor's step.
@@ -125,18 +129,18 @@ sha256sum /var/backups/datumleaf/datumleaf-<utc-date>.db > /var/backups/datumlea
 # then copy both files, encrypted, to <backup-target> (off the droplet; Devicor's choice), and prune old copies
 ```
 
-`VACUUM INTO '<file>'` is an alternative to `.backup`. A DigitalOcean volume or droplet snapshot is an extra layer, not a replacement. **Restore drill**, once after the first deploy and then regularly: fetch a copy, check its sha256 and `integrity_check`, start a second instance on another port against it, and read `/healthz`.
+`VACUUM INTO '<file>'` is an alternative to `.backup`. A DigitalOcean volume or droplet snapshot is an extra layer, not a replacement. **Restore drill**, once after the first deploy and then regularly: fetch a copy, check its sha256 and `integrity_check`, make a scratch copy of it, start a second instance against the scratch copy with `DATUMLEAF_MEMNET=0` on another port, and read `/healthz` (`head.last_seq` should match the backup's last event). MemNet must be off and the file must be a scratch copy because the health probe writes to the database's `meta` table, and with MemNet on that instance would mirror into the production Pi.
 
 Nightly snapshot to `snapshot`: **PENDING #22**. The command exists (`npm run snapshot`, `docs/SNAPSHOT.md`) but reads the git store, not SQLite; scheduling it and refreshing `/srv/datumleaf/snapshot` (`git pull --ff-only` after each owner merge) wait for #22.
 
 ## 5. Checks after deploy
 
-1. `systemctl status datumleaf` is active; the log shows the URL and no problems.
-2. `curl -s http://127.0.0.1:8787/healthz` returns `ok: true`, `mode: "normal"`, `sqlite.ok: true`, a `head`, and `memnet.up: true` when `DATUMLEAF_MEMNET=1` (`null` when off).
+1. `systemctl status datumleaf` is active; the log shows the URL and no problems. Node's `ExperimentalWarning` for `node:sqlite` is expected and harmless.
+2. `curl -s http://127.0.0.1:8787/healthz` returns `ok: true`, `mode: "normal"`, `sqlite.ok: true`, a `head` whose `last_seq` equals the seq expected from the seeded or restored database (section 1.3; a low or zero value means the service opened the wrong or an empty file), and `memnet.up: true` when `DATUMLEAF_MEMNET=1` (`null` when off).
 3. `curl -s https://<domain>/healthz` gives the same through the proxy, with a valid certificate. Any other path gives 404; `GET /mcp` gives 405.
 4. An MCP client lists tools on `https://<domain>/mcp`: the read tools plus `prepare_write` and `submit_write`, and no local write tools.
 5. From outside: `<domain>:8787` does not connect. From a tailnet node that is not the droplet: `<pi-tailnet-ip>:<memnet-port>` does not connect. From the droplet: it does.
-6. MemNet is a cache: stopping the Pi's gateway briefly leaves `mode: "normal"` with `memnet.up: false`, and reads and writes still work. After it is back, `memnet.up` returns to `true` (catch-up), or Devicor runs `npx tsx src/cli/rebuild.ts --db "$DATUMLEAF_DB" --hot`.
+6. MemNet is a cache: stopping the Pi's gateway briefly leaves `mode: "normal"` with `memnet.up: false`, and reads and writes still work. After it is back, `memnet.up` returns to `true` (catch-up), or Devicor runs `npx tsx src/cli/rebuild.ts --db "$DATUMLEAF_DB" --hot`. That needs `tsx`, a devDependency (installed by a plain `npm ci`, not by `npm ci --omit=dev`), and the MemNet credential variable loaded in the operator's shell.
 7. The first backup ran, reached `<backup-target>`, and passed the restore drill (section 4).
 
 ## 6. Rollback
