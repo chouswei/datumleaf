@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GitStore, loadStore, signerOf, signingText, validateStore, verifyChain, verifyIdentity, type Principal } from '../src/core/index.js';
+import { GitStore, headOf, loadStore, signerOf, signingText, validateStore, verifyChain, verifyIdentity, type Principal } from '../src/core/index.js';
 import type { Plan } from '../src/server/apply.js';
 import { hostedCtx, prepare, type HostedCtx, type HostedWriteRequest, type PreparedResult } from '../src/service/prepare.js';
 import { submit } from '../src/service/submit.js';
@@ -14,6 +14,7 @@ import { REC0, auditLines, commitCount, dirty, ids, makeStore, sh, type Who } fr
 const T0 = Date.parse('2030-01-01T09:00:00.000Z'); // later than the fixture's events, so ts is the clock's
 const bob: Who = { op: 'bob', family: 'gpt' };
 const carol: Who = { op: 'carol', family: 'gemini' };
+const svc: Who = { op: 'svc', family: 'claude' };
 
 let dir: string;
 let clock: number;
@@ -49,6 +50,16 @@ function setOperators(over: Record<string, Record<string, string>>) {
   sh(dir, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-q', '-m', 'operators');
 }
 
+/** list `names` (test key names) in service_keys of the fixture store's operators.json (the temp store, never the repo's config/) */
+function setServiceKeys(names: string[]) {
+  writeFileSync(path.join(dir, 'config/operators.json'), JSON.stringify({ operators: operatorEntries(), service_keys: names.map(keyIdFor) }, null, 2) + '\n');
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-q', '-m', 'service keys');
+}
+
+/** what a refused write must leave untouched: the audit log, the commits, the worktree and the store head */
+const storeState = () => ({ lines: auditLines(dir), commits: commitCount(dir), dirty: dirty(dir), head: headOf(loadStore(dir).events) });
+
 describe('prepare', () => {
   it('allocates the next seq, prev_hash and ts and returns the canonical signing text, writing nothing', async () => {
     const before = { lines: auditLines(dir), commits: commitCount(dir) };
@@ -82,6 +93,20 @@ describe('prepare', () => {
     setOperators({ bob: { revoked_at: '2026-12-01T00:00:00.000Z' } });
     expect(await prepare(ctx, request(bob))).toMatchObject({ ok: false, error: 'key_revoked' });
     expect(ctx.pending.size).toBe(0);
+  });
+
+  it('refuses a key listed in service_keys with service_key and stores nothing (#49)', async () => {
+    setServiceKeys(['svc']);
+    expect(loadStore(dir).registry.serviceKeys.has(keyIdFor('svc'))).toBe(true);
+    const before = storeState();
+    const r = await prepare(ctx, request(svc));
+    expect(r).toMatchObject({ ok: false, error: 'service_key', retryable: false });
+    expect(r.validation.errors.join()).toMatch(/service key/);
+    expect(ctx.pending.size).toBe(0);
+    expect(storeState()).toEqual(before);
+    // the same key, not listed, prepares: the refusal is the service-key listing alone
+    setServiceKeys([]);
+    expect(await prepare(ctx, request(svc))).toMatchObject({ ok: true, effect: 'prepared' });
   });
 
   it('needs both declarations and a matching run_id', async () => {
@@ -178,6 +203,16 @@ describe('submit', () => {
     const lines = auditLines(dir);
     expect(await submit(ctx, { prepare_id: p.prepare_id, key_id: p.key_id, signature: sign('bob', p.signing_text) })).toMatchObject({ ok: false, error: 'key_revoked' });
     expect(auditLines(dir)).toBe(lines);
+  });
+
+  it('refuses at submit a key listed in service_keys after the prepare, and stores nothing (#49)', async () => {
+    const p = await prepared(svc);
+    setServiceKeys(['svc']);
+    const before = storeState();
+    const r = await submit(ctx, { prepare_id: p.prepare_id, key_id: p.key_id, signature: sign('svc', p.signing_text) });
+    expect(r).toMatchObject({ ok: false, error: 'service_key' });
+    expect(storeState()).toEqual(before);
+    expect(loadStore(dir).events.some((e) => e.key_id === keyIdFor('svc'))).toBe(false);
   });
 
   it('rejects a key that is no longer enrolled', async () => {
