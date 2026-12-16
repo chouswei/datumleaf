@@ -22,7 +22,7 @@ Storage model (`docs/design/storage-hybrid-sqlite-memnet.md`): **SQLite on the d
 | `/var/backups/datumleaf` | local staging for backups before they go off the droplet (section 4) | |
 | `/etc/datumleaf/env` | environment file, mode `0600`, owner root; values set by Devicor | |
 
-Runtime: Node 22 LTS or later (the SQLite store uses the built-in `node:sqlite`; CI uses Node 22). One dedicated system user, `<service-user>`, owns `/var/lib/datumleaf` and reads the rest. The disk must hold the database, its WAL and a backup copy; see the size estimates in the design note, section 6.
+Runtime: Node 22.16 or later, as `package.json` engines says (the SQLite store uses the built-in `node:sqlite`; CI uses Node 22). One dedicated system user, `<service-user>`, owns `/var/lib/datumleaf` and reads the rest. The disk must hold the database, its WAL and a backup copy; see the size estimates in the design note, section 6.
 
 ### 1.2 Environment (names only)
 
