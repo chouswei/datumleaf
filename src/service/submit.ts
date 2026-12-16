@@ -48,6 +48,10 @@ async function submitNow(ctx: HostedCtx, req: SubmitRequest): Promise<SubmitResu
   if (ctx.now() >= p.expires_at) return hostedReject('prepare_expired', [`this prepare_id expired at ${new Date(p.expires_at).toISOString()}; prepare again`], { retryable: true });
   if (req.key_id !== p.key_id) return hostedReject('wrong_key', [`this prepare_id was prepared for key ${p.key_id.slice(0, 12)}…, not ${String(req.key_id).slice(0, 12)}…`]);
 
+  // health once, before the view: a store answering from a fallback (#20) refuses at once, retryably; the prepare stays usable
+  const h = await ctx.store.health();
+  if (h.degraded) return hostedReject('store_unavailable', [h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from a fallback`], { retryable: true });
+
   const view = await loadView(ctx);
   const reg = view.store.registry;
   const found = contributorKey(reg, p.key_id, ctx.now());
@@ -63,7 +67,6 @@ async function submitNow(ctx: HostedCtx, req: SubmitRequest): Promise<SubmitResu
   }
   if (!good) return hostedReject('bad_signature', ['the signature does not verify against this key over the prepared signing_text (altered bytes or another key)']);
 
-  const h = await ctx.store.health();
   if (!h.writable) return hostedReject('store_not_writable', [h.reason ?? `the ${ctx.store.kind} store is not writable`], { retryable: true });
   if (!sameHead(headOf(view.store.events), p.expected)) return chainMoved(ctx, p);
 
