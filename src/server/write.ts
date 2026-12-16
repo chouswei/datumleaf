@@ -65,6 +65,8 @@ export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build
     const { who, signer } = id;
     if (!a.dry_run) {
       const h = await ctx.store.health();
+      // #20: a store answering reads from its fallback refuses writes as store_unavailable; the caller may retry later
+      if (h.degraded) return reject([h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from its fallback`], { error: 'store_unavailable', retryable: true });
       if (!h.writable) return reject([h.reason ?? `the ${ctx.store.kind} store is not writable`]);
     }
     const view = await loadView(ctx);
