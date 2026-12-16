@@ -33,8 +33,9 @@ export interface MemnetConfig {
   version_pin: MemnetVersionPin;
   server_settings: Record<string, string>;
   durable_writes: boolean;
-  transport: 'tcp';
-  gateway: { host: string; port: number; credential_env: string; timeout_ms: number };
+  transport: 'http';
+  /** the shared MemNet front desk: `POST http://<host>:<port><path>` with a bearer credential */
+  gateway: { host: string; port: number; path?: string; credential_env: string; timeout_ms: number };
   session_ttl_minutes: number;
   read_page_size: number;
 }
@@ -66,9 +67,10 @@ export function memnetConfigProblems(c: MemnetConfig): string[] {
     if (c.server_settings?.[k] !== v) out.push(`server_settings.${k} must be ${JSON.stringify(v)}`);
   }
   if (c.durable_writes !== true) out.push('durable_writes must be true: every write is mutate --durable');
-  if (c.transport !== 'tcp') out.push('transport must be "tcp" (MemNet removed --ipc in 0.22.0)');
+  if (c.transport !== 'http') out.push('transport must be "http" (the shared MemNet front desk speaks HTTP POST; the raw TCP client was removed)');
   const g = c.gateway;
   if (!g || typeof g.host !== 'string' || !g.host) out.push('gateway.host is missing');
+  if (g && g.path !== undefined && (typeof g.path !== 'string' || !g.path.startsWith('/'))) out.push('gateway.path must start with "/" (the front desk route is /gateway)');
   if (!g || !Number.isInteger(g.port) || g.port < 1 || g.port > 65535) out.push('gateway.port must be set to a TCP port (1 to 65535)');
   if (!g || !/^[A-Z][A-Z0-9_]*$/.test(g.credential_env ?? '')) out.push('gateway.credential_env must name an environment variable');
   if (!Number.isInteger(c.session_ttl_minutes) || c.session_ttl_minutes < 1 || c.session_ttl_minutes > 1440) out.push('session_ttl_minutes must be 1 to 1440');

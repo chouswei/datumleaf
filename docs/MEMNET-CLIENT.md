@@ -4,7 +4,7 @@ Code: `src/memnet/`. Settings: `config/memnet.json`. Design: `docs/BACKEND-MEMNE
 
 ## What it is
 
-- `TcpGatewayTransport`: one persistent TCP connection to the MemNet product gateway. TCP only (`--ipc` was removed in MemNet 0.22.0). The product credential comes from the environment variable named in `gateway.credential_env` (default `DATUMLEAF_MEMNET_CREDENTIAL`) and never appears in an error, a log line or `toString`.
+- `HttpGatewayTransport`: one HTTP `POST /gateway` per command to the shared MemNet front desk (`Content-Type: application/json`, `Authorization: Bearer <credential>`, body `{args, stdin}`, reply `{exit_code, stdout, stderr}`). Desk refusals map to `GatewayError`: 400/401/403/409/413 `refused`, 502 `unreachable`, other statuses `protocol`; an engine error stays a 200 with its own exit code. Default `127.0.0.1:18770` on the droplet. The product credential comes from the environment variable named in `gateway.credential_env` (default `DATUMLEAF_MEMNET_CREDENTIAL`) and never appears in an error, a log line or `toString`.
 - `MemnetClient`: opens sessions (MemNet mints the `mn_` ids), sends every write as `mutate --durable`, and reads with the bounded `gql_read` (MemNet #346, `LIMIT` 1 to 500, paged by a whole-number key).
 - `MemnetStore`: `StorePort` on MemNet. One session per part (`PART`, `REC`, `EVT`, `HEAD`, no edges) and one catalog session (`PART` index rows, `SRC` rows, the `EVT` rows that belong to no part session, and the global `HEAD`). Session ids are kept in the session map (#16). It passes the StorePort contract suite (`test/store-contract.test.ts`).
 - GQL text is built only from validated values (`src/memnet/gql.ts`): labels and keys are constants, strings are escaped and refused if they hold a control character or line break, numbers are plain decimals (never `2e-05`), and whole records, events, sources and part headers go in as base64 of their exact JSON, so they read back byte-identical.
@@ -23,8 +23,8 @@ This work was built without reading the MemNet repository. These parts follow th
 
 | What | Where | Source |
 |---|---|---|
-| Gateway framing: one JSON line each way, `{id, auth: "Bearer …", args, stdin}` and `{id, exit, stdout, stderr}` or `{id, error}` | `encodeRequest`, `decodeReply` in `transport.ts` | assumed; check `docs/operations/product-gateway-contract.md` |
-| Opening a session with its map on stdin (`session open --map-stdin --ttl N`) | `COMMANDS.open` in `client.ts` | assumed; the spike used `--map-file`, which a gateway cannot pass |
+| Gateway wire: HTTP `POST /gateway`, bearer header, `{args, stdin}` and `{exit_code, stdout, stderr}`, status table | `encodeRequest`, `decodeReply`, `statusError` in `transport.ts` | MemNet's product gateway contract (read 2026-12-16 from the front-desk notes, not yet re-checked against the pinned release) |
+| Opening a session with its map on stdin (`session open --map-stdin --ttl N`) | `COMMANDS.open` in `client.ts` | assumed; the spike used `--map-file`, which the desk forwards as a path on the serve, not a file the droplet holds. `session open` is one of the session-less verbs the desk allows |
 | `gql_read` command and JSON reply (`query gql_read --session … --stdin --format json`, rows as objects) | `COMMANDS.gqlRead`, `parseRows` | assumed from #346's description |
 | `SET n.a = 1, n.b = 2` (several properties in one SET) and `WHERE n.k > x` | `gql.ts` | assumed (standard GQL); the spike used one property per SET |
 | A `MATCH … SET` that matches nothing refuses the whole batch | store guards | measured in the spike (section 8) |

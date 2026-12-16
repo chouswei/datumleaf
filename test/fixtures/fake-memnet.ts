@@ -4,7 +4,8 @@
 // or a value does not parse (scientific notation included), MATCH never seeing nodes created in its own batch,
 // --durable refused when persistence is off, a bounded gql_read with a LIMIT of 1 to 500.
 import { randomBytes } from 'node:crypto';
-import net from 'node:net';
+import http from 'node:http';
+import type net from 'node:net';
 
 type Value = string | number | null;
 interface Node { label: string; props: Record<string, Value> }
@@ -177,39 +178,54 @@ export class FakeMemnet {
   }
 }
 
-/** The fake product gateway: one JSON line per request and reply, a bearer credential, `serve` and `admin` refused. */
+/** One request the fake front desk received, for tests that check the wire shape. */
+export interface SeenRequest { method: string; url: string; headers: http.IncomingHttpHeaders; body: string }
+
+const refusal = (status: number, code: string) => ({ status, body: { exit_code: 2, stdout: '', stderr: `${code}|refused\n` } });
+
+/**
+ * The fake MemNet front desk (the product gateway): HTTP `POST /gateway`, a bearer credential in `Authorization`, a JSON
+ * body `{args, stdin}`, the reply `{exit_code, stdout, stderr}`; `serve` and `admin` refused with 403, a missing or wrong
+ * bearer with 401, a bad body with 400, any other method or path with 404. `forceStatus` makes the next replies a given
+ * refusal, for the status-mapping tests.
+ */
 export class FakeGateway {
-  readonly server: net.Server;
+  readonly server: http.Server;
   readonly memnet = new FakeMemnet();
   readonly sockets = new Set<net.Socket>();
+  readonly seen: SeenRequest[] = [];
+  forceStatus: { status: number; body: string } | undefined;
   port = 0;
 
   constructor(readonly credential: string) {
-    this.server = net.createServer((sock) => {
+    this.server = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        this.seen.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body });
+        const out = this.forceStatus ? { status: this.forceStatus.status, raw: this.forceStatus.body } : this.handle(req, body);
+        res.writeHead(out.status, { 'Content-Type': 'application/json' });
+        res.end('raw' in out ? out.raw : JSON.stringify(out.body));
+      });
+    });
+    this.server.on('connection', (sock) => {
       this.sockets.add(sock);
       sock.on('close', () => this.sockets.delete(sock));
-      sock.setEncoding('utf8');
-      let buf = '';
-      sock.on('data', (chunk: string) => {
-        buf += chunk;
-        let nl: number;
-        while ((nl = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, nl);
-          buf = buf.slice(nl + 1);
-          sock.write(JSON.stringify(this.handle(line)) + '\n');
-        }
-      });
       sock.on('error', () => undefined);
     });
   }
 
-  private handle(line: string): object {
-    let req: any;
-    try { req = JSON.parse(line); } catch { return { id: 0, error: 'bad_request' }; }
-    if (req.auth !== `Bearer ${this.credential}`) return { id: req.id, error: 'unauthorized' };
-    if (!Array.isArray(req.args) || req.args.some((a: unknown) => typeof a !== 'string')) return { id: req.id, error: 'bad_request' };
-    if (['serve', 'admin'].includes(req.args[0])) return { id: req.id, error: 'forbidden_command' };
-    return { id: req.id, ...this.memnet.run(req.args, req.stdin) };
+  private handle(req: http.IncomingMessage, raw: string): { status: number; body: object } {
+    if (req.method !== 'POST' || req.url !== '/gateway') return refusal(404, 'gateway_bad_request');
+    if (req.headers.authorization !== `Bearer ${this.credential}`) return refusal(401, 'gateway_auth');
+    let o: any;
+    try { o = JSON.parse(raw); } catch { return refusal(400, 'gateway_bad_request'); }
+    if (!o || !Array.isArray(o.args) || o.args.some((a: unknown) => typeof a !== 'string')) return refusal(400, 'gateway_bad_request');
+    if (o.stdin !== undefined && typeof o.stdin !== 'string') return refusal(400, 'gateway_bad_request');
+    if (['serve', 'admin'].includes(o.args[0])) return refusal(403, 'gateway_forbidden');
+    const r = this.memnet.run(o.args, o.stdin);
+    return { status: 200, body: { exit_code: r.exit, stdout: r.stdout, stderr: r.stderr } };
   }
 
   async start(): Promise<this> {

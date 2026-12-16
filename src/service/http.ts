@@ -16,7 +16,7 @@ import { MemnetClient } from '../memnet/client.js';
 import { loadMemnetConfig } from '../memnet/config.js';
 import { memnetHealth } from '../memnet/health.js';
 import { MemnetMirrorTarget } from '../memnet/mirror-target.js';
-import { TcpGatewayTransport, credentialFromEnv } from '../memnet/transport.js';
+import { HttpGatewayTransport, credentialFromEnv } from '../memnet/transport.js';
 import { registerReadTools } from '../server/tools.js';
 import type { Json } from '../server/view.js';
 import { SqliteStore } from '../sqlite/store.js';
@@ -172,9 +172,10 @@ export function createHostedHandler(o: HostedHandlerOptions): (req: http.Incomin
 /** The MemNet client from config/memnet.json; the credential comes from its environment variable and is never printed. */
 function memnetClient(): { client: MemnetClient; close(): Promise<void> } {
   const c = loadMemnetConfig();
-  const transport = new TcpGatewayTransport({
+  const transport = new HttpGatewayTransport({
     host: c.gateway.host,
     port: c.gateway.port,
+    path: c.gateway.path,
     credential: credentialFromEnv(c.gateway.credential_env),
     timeoutMs: c.gateway.timeout_ms,
   });
