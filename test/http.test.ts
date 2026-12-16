@@ -49,8 +49,8 @@ afterEach(async () => {
 });
 
 /** createHostedHandler on a plain node http server over a GitStore on the fixture repo. */
-async function serveHandler(o: { health?: () => Promise<Json> } = {}) {
-  const store = new GitStore(dir);
+async function serveHandler(o: { health?: () => Promise<Json>; store?: GitStore } = {}) {
+  const store = o.store ?? new GitStore(dir);
   const hosted = hostedCtx({ root: dir, store, ttlMs: 60_000 });
   const handler = createHostedHandler({ root: dir, store, hosted, maxBodyBytes: LIMIT, health: o.health ?? (async () => ({ ok: true, mode: 'normal' })) });
   const srv = http.createServer(handler);
@@ -158,6 +158,21 @@ describe('hosted MCP over HTTP: createHostedHandler', () => {
     const h = await call('get_history', { spec_id: REC0.spec_id });
     expect(h.events.map((e: any) => e.type)).toContain('dispute');
     expect(await call('submit_write', s)).toMatchObject({ ok: false, error: 'prepare_reused' });
+  });
+
+  it('answers an unexpected tool failure with a generic internal error, the detail on stderr only', async () => {
+    const store = new GitStore(dir);
+    const secret = '/srv/secret/datumleaf/store.db';
+    store.health = async () => { throw new Error(`EACCES: permission denied, open '${secret}'`); };
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    cleanup.push(() => errSpy.mockRestore());
+    const { base } = await serveHandler({ store });
+    const { call } = await connect(base);
+    const r = await call('prepare_write', prepareArgs('dispute', disputeRec0));
+    expect(r).toMatchObject({ ok: false, error: 'internal', retryable: false });
+    expect(JSON.stringify(r)).not.toContain(secret);
+    expect(JSON.stringify(r)).not.toContain('EACCES');
+    expect(errSpy.mock.calls.flat().join(' ')).toContain(secret);
   });
 
   it('serves /healthz from the health callback', async () => {

@@ -57,7 +57,9 @@ function guard<A>(f: (a: A) => Promise<Json>) {
       return respond(await f(a));
     } catch (e) {
       if (e instanceof ToolError) return respond({ ok: false, error: e.message });
-      return respond({ ok: false, error: `internal error: ${(e as Error).message}` });
+      // the detail (which can name files and paths) goes to the operator's stderr only, never to the anonymous client
+      console.error(`datumleaf-hosted: internal error in a write tool: ${e instanceof Error ? e.message : String(e)}`);
+      return respond(hostedReject('internal', ['internal error'], { retryable: false }));
     }
   };
 }

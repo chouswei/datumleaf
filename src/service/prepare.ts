@@ -64,7 +64,7 @@ export type HostedReject = Envelope & { error: HostedErrorCode; retryable: boole
 
 export type HostedErrorCode =
   | 'invalid_request' | 'unknown_key' | 'key_revoked' | 'service_key' | 'store_not_writable' | 'store_unavailable' | 'rejected'
-  | 'prepare_unknown' | 'prepare_expired' | 'prepare_reused' | 'wrong_key' | 'bad_signature' | 'chain_moved';
+  | 'prepare_unknown' | 'prepare_expired' | 'prepare_reused' | 'wrong_key' | 'bad_signature' | 'chain_moved' | 'internal';
 
 export type PrepareResult = PreparedResult | HostedReject | Envelope;
 
