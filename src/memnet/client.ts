@@ -4,12 +4,13 @@ import type { GatewayReply, MemnetTransport } from './transport.js';
 
 /**
  * The MemNet client: the only code in Datumleaf that speaks to MemNet (docs/BACKEND-MEMNET.md section 3). It opens
- * sessions, sends write batches (always `mutate --durable`) and runs bounded `gql_read` queries (MemNet #346).
+ * sessions, sends write batches (`mutate --durable` unless a cache session asks otherwise) and runs bounded `gql_read`
+ * queries (MemNet #346).
  *
  * The command lines and reply formats are in `COMMANDS` and `parse*` below and nowhere else. The ones the spike ran
  * (`mutate --session --stdin --durable`, `session limits`, the `MEMNET_SESSION=` line, `@STAT: rows|`) are measured;
- * the rest (opening a session with its map on stdin, the `gql_read` command and its JSON reply) are to be confirmed
- * against the pinned MemNet before deploy. docs/MEMNET-CLIENT.md lists them.
+ * the rest (opening a session with its map on stdin, the `gql_read` command and its JSON reply, and `mutate` without
+ * `--durable`) are to be confirmed against the pinned MemNet before deploy. docs/MEMNET-CLIENT.md lists them.
  */
 
 /** Error codes MemNet prints on a failed command, as the design and spike name them. */
@@ -29,8 +30,12 @@ export class MemnetError extends Error {
 export const COMMANDS = {
   /** map lines on stdin; MemNet mints the session id */
   open: (ttlMinutes: number) => ['session', 'open', '--map-stdin', '--ttl', String(ttlMinutes)],
-  /** one batch on stdin, one statement per line; --durable replies only once the batch is on disk */
-  mutate: (sid: string) => ['mutate', '--session', sid, '--stdin', '--durable'],
+  /**
+   * one batch on stdin, one statement per line; --durable replies only once the batch is on disk. durable false leaves
+   * --durable out: that form is for cache sessions only (the Mirror's, which SQLite can rebuild) and was not in the
+   * spike's measured command set.
+   */
+  mutate: (sid: string, durable = true) => ['mutate', '--session', sid, '--stdin', ...(durable ? ['--durable'] : [])],
   /** one bounded read on stdin; JSON rows on stdout */
   gqlRead: (sid: string) => ['query', 'gql_read', '--session', sid, '--stdin', '--format', 'json'],
   limits: (sid: string) => ['session', 'limits', '--session', sid],
@@ -116,16 +121,21 @@ export class MemnetClient {
   }
 
   /**
-   * Send one batch as `mutate --durable`. Resolves only when MemNet acknowledged it on disk. A refused batch (a guard
-   * that matched nothing, a parse error) writes nothing; `durable_failed` means it may be in RAM but is not on disk,
-   * and is an error like any other.
+   * Send one batch, by default as `mutate --durable`: then it resolves only when MemNet acknowledged it on disk. A
+   * refused batch (a guard that matched nothing, a parse error) writes nothing; `durable_failed` means it may be in RAM
+   * but is not on disk, and is an error like any other.
+   *
+   * `{ durable: false }` sends plain `mutate` (acknowledged in RAM; works with MemNet persistence off). It is for cache
+   * sessions only, whose content SQLite can rebuild at any time (the Mirror), never for MemnetStore's own writes. This
+   * form was not in the spike's measured command set.
    */
-  async mutate(sessionId: string, statements: string[]): Promise<void> {
+  async mutate(sessionId: string, statements: string[], opts: { durable?: boolean } = {}): Promise<void> {
     assertSessionId(sessionId);
     if (!statements.length) return;
     if (statements.some((s) => /[\r\n]/.test(s))) throw new MemnetError('parse_error', 'a statement holds a line break');
-    const r = await this.transport.call(COMMANDS.mutate(sessionId), statements.join('\n') + '\n');
-    if (r.exit !== 0 || /\bdurable_failed\b/.test(r.stderr)) throw failure('mutate --durable', r);
+    const durable = opts.durable ?? true;
+    const r = await this.transport.call(COMMANDS.mutate(sessionId, durable), statements.join('\n') + '\n');
+    if (r.exit !== 0 || /\bdurable_failed\b/.test(r.stderr)) throw failure(durable ? 'mutate --durable' : 'mutate', r);
   }
 
   /** One bounded gql_read (at most 500 rows). */
