@@ -68,9 +68,19 @@ async function withCheck(ctx: Ctx, pending: Promise<Envelope>, specId: string): 
   };
 }
 
+/**
+ * #20: a store answering from its fallback (StoreHealth.degraded) marks every read answer with degraded true and as_of,
+ * the fallback's last seq. Health is read once, after the view and the tool call (a read that fails over sets it). Normal
+ * answers gain nothing.
+ */
+async function degradedMark(ctx: Ctx, out: Json): Promise<Json> {
+  const h = await ctx.store.health();
+  return h.degraded ? { ...out, degraded: true, as_of: h.degraded.as_of } : out;
+}
+
 export function registerTools(server: McpServer, ctx: Ctx): void {
   const read = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (v: Awaited<ReturnType<typeof loadView>>, a: z.infer<z.ZodObject<S>>) => Json) =>
-    server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: true, openWorldHint: false } }, guard(async (a: z.infer<z.ZodObject<S>>) => f(await loadView(ctx), a)) as any);
+    server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: true, openWorldHint: false } }, guard(async (a: z.infer<z.ZodObject<S>>) => degradedMark(ctx, f(await loadView(ctx), a))) as any);
   const writeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (a: any) => Json | Promise<Json>) =>
     server.registerTool(name, { description, inputSchema: { ...shape, ...common }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } }, guard(f) as any);
 
