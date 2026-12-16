@@ -217,6 +217,32 @@ export class SqliteStore implements StorePort {
     return { readable: true, writable: true, head, detail };
   }
 
+  /**
+   * A read and write test for health checks (#20): a read on meta, then one `BEGIN IMMEDIATE` transaction that upserts
+   * the meta key 'health_probe' with the time and commits. Any throw (the database closed, a write refused) rolls back
+   * and gives ok false with the message. Never throws; never changes the head, mirroredSeq or any data row.
+   */
+  async probe(): Promise<{ ok: boolean; error?: string }> {
+    try {
+      this.db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get();
+      this.db.exec('BEGIN IMMEDIATE');
+      try {
+        this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+          .run('health_probe', new Date().toISOString());
+        this.db.exec('COMMIT');
+      } catch (e) {
+        try {
+          if (this.db.isTransaction) this.db.exec('ROLLBACK');
+        } catch { /* the database may be closed; the probe still answers */ }
+        throw e;
+      }
+      return { ok: true };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return { ok: false, error: msg || 'sqlite probe failed' };
+    }
+  }
+
   // ---- writes ------------------------------------------------------------------------------------------------------
 
   /** Load a whole data set into an empty store, in one transaction; each part starts at rev 1. */
