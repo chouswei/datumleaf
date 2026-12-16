@@ -208,6 +208,65 @@ describe('Mirror.ensureLoaded (fake target)', () => {
     expect(await store.mirrorOf('ex.ex1100')).toEqual({ session_id: 'fake-session-1', rev: 1 });
   });
 
+  it('a caller that joins a load started before a write gets ok at the new rev, never the older one', async () => {
+    const gate = deferred();
+    target.gate = gate.promise;
+    const a = mirror.ensureLoaded('ex.ex1000'); // reads rev 1, then waits in load
+    await new Promise((res) => setTimeout(res, 20));
+    expect(target.loaded).toHaveLength(0);
+    await editEx1000('written while the load was in flight');
+    expect(await store.partRev('ex.ex1000')).toBe(2);
+    const b = mirror.ensureLoaded('ex.ex1000'); // starts after the write, while the rev-1 load is in flight
+    gate.resolve();
+    target.gate = undefined;
+    const rb = okResult(await b);
+    expect(rb.rev).toBe(2);
+    const held = target.loaded.find((l) => l.sid === rb.session_id)!;
+    expect(held, 'the session b names was loaded').toBeDefined();
+    expect(held.rev).toBe(2);
+    expect(held.part).toEqual(await store.readPart('ex.ex1000'));
+    expect(held.part.data.records[0].notes).toEqual(['written while the load was in flight']);
+    expect(held.events).toEqual(await store.readEvents('ex.ex1000'));
+    // the caller that started first may answer at the rev it read, but only with what that rev holds
+    const ra = okResult(await a);
+    const heldA = target.loaded.find((l) => l.sid === ra.session_id)!;
+    expect(heldA.rev).toBe(ra.rev);
+    expect(await store.mirrorOf('ex.ex1000')).toEqual({ session_id: rb.session_id, rev: 2 });
+  });
+
+  /** Make the first call of `method` for ex.ex1000 commit a write before it reads, as if the write landed between reads. */
+  function writeBefore(method: 'readPart' | 'readEvents', note: string) {
+    const orig = store[method].bind(store) as (id?: string) => Promise<unknown>;
+    let fired = false;
+    (store as any)[method] = async (id?: string) => {
+      if (!fired && id === 'ex.ex1000') {
+        fired = true;
+        await editEx1000(note);
+      }
+      return orig(id);
+    };
+    return () => fired;
+  }
+
+  for (const method of ['readPart', 'readEvents'] as const) {
+    it(`a write that lands before ${method} is not loaded under the older rev: the loaded rev matches the part and events read`, async () => {
+      const fired = writeBefore(method, `written before ${method}`);
+      const r = okResult(await mirror.ensureLoaded('ex.ex1000'));
+      expect(fired()).toBe(true);
+      expect(await store.partRev('ex.ex1000')).toBe(2);
+      expect(r.rev).toBe(2);
+      for (const l of target.loaded) {
+        // every load sent the part and events that its rev holds
+        expect(l.part.data.records[0].version, `load ${l.sid}`).toBe(l.rev);
+        expect(l.events.length, `load ${l.sid}`).toBe((await store.readEvents('ex.ex1000')).length - (2 - l.rev));
+      }
+      const l = target.loaded.find((x) => x.sid === r.session_id)!;
+      expect(l.part).toEqual(await store.readPart('ex.ex1000'));
+      expect(l.events).toEqual(await store.readEvents('ex.ex1000'));
+      expect(await store.mirrorOf('ex.ex1000')).toEqual({ session_id: r.session_id, rev: 2 });
+    });
+  }
+
   it('answers ok false for a part SQLite does not hold, loading nothing', async () => {
     const r = await mirror.ensureLoaded('ex.nope');
     expect(r.ok).toBe(false);
@@ -399,6 +458,34 @@ describe('MemnetMirrorTarget against the fake MemNet', () => {
     const r = await mirror.ensureLoaded('ex.ex1000');
     expect(r).toMatchObject({ ok: false, retryable: true });
     expect(await store.mirrorOf('ex.ex1000')).toBeUndefined();
+  });
+
+  it('loads with MemNet persistence off: the cache batch is not durable, and MemNet then holds what SQLite holds', async () => {
+    gw.memnet.persist = false;
+    for (const id of PARTS) {
+      const r = okResult(await mirror.ensureLoaded(id));
+      expect(r.loaded).toBe(true);
+      expect(await memnetHolds(id)).toEqual(await sqliteHolds(id));
+      expect(await eventsInSession(r.session_id)).toEqual(await store.readEvents(id));
+    }
+    const mutates = gw.memnet.calls.filter((c) => c.args[0] === 'mutate');
+    expect(mutates).toHaveLength(PARTS.length);
+    for (const m of mutates) expect(m.args).not.toContain('--durable');
+    // a write moves the rev; the reload also goes through with persistence off
+    await editEx1000('written with persistence off');
+    const r = okResult(await mirror.ensureLoaded('ex.ex1000'));
+    expect(r).toMatchObject({ rev: 2, loaded: true });
+    expect(await memnetHolds('ex.ex1000')).toEqual(await sqliteHolds('ex.ex1000'));
+  });
+
+  it('the client batch other callers use stays durable: mutate --durable, refused when persistence is off', async () => {
+    const sid = await client.openSession(PART_SESSION_MAP);
+    const f = (await store.readPart('ex.ex1000'))!;
+    await client.mutate(sid, partSessionBatch(f, await store.readEvents('ex.ex1000')));
+    expect(gw.memnet.calls.at(-1)!.args).toContain('--durable');
+    gw.memnet.persist = false;
+    const sid2 = await client.openSession(PART_SESSION_MAP);
+    await expect(client.mutate(sid2, partSessionBatch(f, await store.readEvents('ex.ex1000')))).rejects.toMatchObject({ code: 'durable_unavailable' });
   });
 
   it('after MemNet is killed and restarted, parts reload from SQLite on first use and hold every committed write', async () => {
