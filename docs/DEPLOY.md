@@ -1,13 +1,14 @@
-# Deploy runbook: droplet plus Pi over Tailscale (issue #23)
+# Deploy runbook: droplet with the shared MemNet front desk (issue #23)
 
 Status: **runbook text only. Nothing here has been run, and nothing is deployed.**
 
 - **Every deploy, DNS, secret and Tailscale step in this file is done by Devicor, on the owner's yes.** Each step is written as what Devicor would run. No one else runs them, and agents never do.
-- **No secret values appear here.** Variables are named, never given. Hosts, addresses and paths are placeholders such as `<domain>`, `<pi-tailnet-ip>` and `<memnet-port>`; the `/srv/...` paths are suggestions.
+- **No secret values appear here.** Variables are named, never given. Hosts and paths are placeholders such as `<domain>`; the `/srv/...` paths are suggestions.
+- **Datumleaf runs no MemNet of its own.** It uses the **one MemNet front desk on the droplet** (the product gateway, `memnet-mcp --transport gateway`, shared by InkMirage products), and the MemNet services on the Pi(s) work behind that desk as a cluster. Datumleaf's client speaks HTTP to the desk only: it never connects to a Pi.
 - It describes the service as built in **#19** (rebuild), **#20** (outage) and **#21** (hosted HTTP), which are **open PRs, not on main yet**. Check every name below against the merged code before use.
 - The nightly snapshot (**#22**) is still open: steps that depend on it are marked **PENDING #22**.
 
-Storage model (`docs/design/storage-hybrid-sqlite-memnet.md`): **SQLite on the droplet is the authority**. Its `events` table is the journal: the signed, chained audit log, written in the same transaction as the records. **MemNet on the Pi is a hot cache**, never on the write path: losing it costs warmth, not data, and it is refilled from SQLite. **Git (`snapshot` branch) is the published copy** and the last-resort rebuild source.
+Storage model (`docs/design/storage-hybrid-sqlite-memnet.md`): **SQLite on the droplet is the authority**. Its `events` table is the journal: the signed, chained audit log, written in the same transaction as the records. **MemNet (behind the shared front desk) is a hot cache**, never on the write path: losing it costs warmth, not data, and it is refilled from SQLite. **Git (`snapshot` branch) is the published copy** and the last-resort rebuild source.
 
 ## 1. Droplet
 
@@ -39,7 +40,7 @@ Runtime: Node 22.16 or later, as `package.json` engines says (the SQLite store u
 | `DATUMLEAF_MEMNET_CREDENTIAL` | the MemNet product credential in plain text; the name comes from `config/memnet.json` `gateway.credential_env`. Secret: only in `/etc/datumleaf/env` |
 | `DATUMLEAF_GITHUB_TOKEN` | for `snapshot --publish` only, as `docs/SNAPSHOT.md` describes. Secret. PENDING #22 |
 
-Before `DATUMLEAF_MEMNET=1`, `config/memnet.json` needs `version_pin` set (with evidence) and `gateway.host` / `gateway.port` set to `<pi-tailnet-ip>` / `<memnet-port>` (`docs/MEMNET-CLIENT.md`). That is a PR the owner merges, not an edit on the droplet. The service refuses to start a MemNet client while the pin is `UNSET`.
+`config/memnet.json` already points the client at the front desk: `gateway.host` `127.0.0.1`, `gateway.port` `18770`, `gateway.path` `/gateway` (loopback on the droplet; the desk is never published). Before `DATUMLEAF_MEMNET=1`, `version_pin` must be set with evidence (`docs/MEMNET-CLIENT.md`). That is a PR the owner merges, not an edit on the droplet. The service refuses to start a MemNet client while the pin is `UNSET`. The desk has its own pin, `pinned_version` for the `datumleaf` product in the desk's `gateway.json`; the desk refuses Datumleaf with HTTP 409 if the MemNet services' version differs from it.
 
 ### 1.3 Service
 
@@ -78,38 +79,27 @@ The hosted service (#21, once merged) refuses to start on a missing or empty dat
 - Firewall: inbound 443 and 80 only, plus Devicor's own admin access. `8787` is never open to the internet.
 - Rate limits at the proxy are advisable (the wiki is open to writes); their values are the owner's choice.
 
-## 2. Pi (MemNet)
+## 2. MemNet: the shared front desk and the cluster
 
-- Host chosen with Devicor. **Not** the InstruMeasure lab Pi (Rpi5Syson).
-- Install the **pinned MemNet release** (the `version_pin` in `config/memnet.json`), nothing newer, in a dedicated user and environment. Check the install steps against the pinned release.
-- A **dedicated** `memnet serve` for Datumleaf only, with:
+Datumleaf does not install, run or bind any MemNet process. There is no dedicated `memnet serve` and no product gateway on a separate Pi. What exists, run by Devicor for all InkMirage products:
 
-| Setting | Value |
-|---|---|
-| `MEMNET_PERSIST` | `full` |
-| `MEMNET_SAVE_ON_EXPIRE` | `1` |
-| `MEMNET_RELOAD_EXPIRED` | `1` |
-| `MEMNET_MAX_SESSIONS` | `<n>`, well above the part count. At the cap, the 0.21.4 and master 446a70d builds were measured evicting the oldest-touched session, while MemNet's cap contract says a hard refusal (`docs/BACKEND-MEMNET.md`, sections 8 and 8a); check which against the pinned release. Either way, in the hybrid it costs a reload or a refused open, not data |
+- **The front desk** on the droplet: `memnet-mcp --transport gateway`, listening on `127.0.0.1:18770`, route `POST /gateway`. It is configured by the desk's `gateway.json` (root, mode `0600`, not in git). Datumleaf's client calls it with `Content-Type: application/json`, `Authorization: Bearer <credential>` and a body `{args, stdin}`.
+- **The MemNet services on the Pi(s)**, a cluster behind the desk. The desk picks the backend for each new Datumleaf session and keeps that session on it. Datumleaf never names a Pi.
 
-- `memnet serve` itself listens on loopback only. The **product gateway** is bound to `<pi-tailnet-ip>:<memnet-port>` (TCP; `--ipc` was removed in 0.22.0), never to `0.0.0.0` or a public address.
-- **One product credential** for Datumleaf. The gateway keeps only its **hash**; the plain value lives only in the droplet's `/etc/datumleaf/env`. Generating it and placing both halves is Devicor's step.
-- Exact command lines, flags and the hash format: check against the pinned MemNet release (`docs/operations/product-gateway-contract.md` and `docs/operations/live-persist.md` in MemNet). This runbook does not guess them.
-- Run both under systemd with `Restart=on-failure`. The MemNet state directory on the Pi is a cache: it is not backed up (section 4).
+Datumleaf's part, all Devicor's step on the owner's yes:
 
-## 3. Tailscale ACL
+- A `products.datumleaf` entry in the desk's `gateway.json`: its backends (the cluster), a `pinned_version` equal to the MemNet services' version, and one credential entry holding only the **SHA-256 digest** of the bearer. One gateway restart picks it up. The entry is inert until Datumleaf switches on.
+- The plain bearer in `/etc/datumleaf/env` as `DATUMLEAF_MEMNET_CREDENTIAL` (mode `0600`, owner root), and nowhere else: not in git, a log or a PR.
+- The MemNet services need `MEMNET_PERSIST=full`, `MEMNET_SAVE_ON_EXPIRE=1` and `MEMNET_RELOAD_EXPIRED=1` (`config/memnet.json` `server_settings`; `docs/BACKEND-MEMNET.md` sections 8 and 8a). They are set once for the shared services; check that they hold before Datumleaf switches on. `MEMNET_MAX_SESSIONS` is shared too: it must stay well above the part count, and at the cap an old session may be evicted or a new one refused. In the hybrid that costs a reload or a refused open, not data.
+- The desk owns sessions it placed. Datumleaf opens its own sessions through it (`session open`), and sees only those in `session list`. Another product's session is refused to it with HTTP 403.
+- Exact `gateway.json` fields and the hash format: the desk's `product-gateway-contract.md` in MemNet. This runbook does not guess them.
 
-Only the droplet may reach the Pi's MemNet port. Policy outline, Devicor's step in the tailnet admin, on the owner's yes:
+The MemNet state on the Pi(s) is a cache: it is not backed up (section 4).
 
-```jsonc
-// tags owned by the tailnet admin; the droplet and the Pi are tagged when they join
-"tagOwners": { "tag:datumleaf-api": ["<admin>"], "tag:datumleaf-memnet": ["<admin>"] },
-"acls": [
-  { "action": "accept", "src": ["tag:datumleaf-api"], "dst": ["tag:datumleaf-memnet:<memnet-port>"] }
-  // no other rule may name tag:datumleaf-memnet:<memnet-port>; remove any allow-all default
-]
-```
+## 3. Network
 
-Devicor's own admin access to the Pi is a separate rule under Devicor's policy, not on `<memnet-port>`. Keep the previous policy file so it can be restored (section 6).
+- The desk binds the droplet's loopback; Datumleaf reaches it at `127.0.0.1:18770`. No Tailscale rule is needed for Datumleaf, and nothing of Datumleaf's opens a port to a Pi. The desk's own link to the Pi(s) (tailnet, its ACL) is the desk owner's.
+- Datumleaf's client is never given a Pi address, so it cannot bypass the desk.
 
 ## 4. Backups
 
@@ -139,8 +129,8 @@ Nightly snapshot to `snapshot`: **PENDING #22**. The command exists (`npm run sn
 2. `curl -s http://127.0.0.1:8787/healthz` returns `ok: true`, `mode: "normal"`, `sqlite.ok: true`, a `head` whose `last_seq` equals the seq expected from the seeded or restored database (section 1.3; a low or zero value means the service opened the wrong or an empty file), and `memnet.up: true` when `DATUMLEAF_MEMNET=1` (`null` when off).
 3. `curl -s https://<domain>/healthz` gives the same through the proxy, with a valid certificate. Any other path gives 404; `GET /mcp` gives 405.
 4. An MCP client lists tools on `https://<domain>/mcp`: the read tools plus `prepare_write` and `submit_write`, and no local write tools.
-5. From outside: `<domain>:8787` does not connect. From a tailnet node that is not the droplet: `<pi-tailnet-ip>:<memnet-port>` does not connect. From the droplet: it does.
-6. MemNet is a cache: stopping the Pi's gateway briefly leaves `mode: "normal"` with `memnet.up: false`, and reads and writes still work. After it is back, `memnet.up` returns to `true` (catch-up), or Devicor runs `npx tsx src/cli/rebuild.ts --db "$DATUMLEAF_DB" --hot`. That needs `tsx`, a devDependency (installed by a plain `npm ci`, not by `npm ci --omit=dev`), and the MemNet credential variable loaded in the operator's shell.
+5. From outside: `<domain>:8787` and `<domain>:18770` do not connect. From the droplet, a `POST http://127.0.0.1:18770/gateway` without a bearer gives HTTP 401, and with the Datumleaf bearer a `version` call answers.
+6. MemNet is a cache: stopping the front desk briefly (or making it refuse Datumleaf) leaves `mode: "normal"` with `memnet.up: false`, and reads and writes still work. After it is back, `memnet.up` returns to `true` (catch-up), or Devicor runs `npx tsx src/cli/rebuild.ts --db "$DATUMLEAF_DB" --hot`. That needs `tsx`, a devDependency (installed by a plain `npm ci`, not by `npm ci --omit=dev`), and the MemNet credential variable loaded in the operator's shell.
 7. The first backup ran, reached `<backup-target>`, and passed the restore drill (section 4).
 
 ## 6. Rollback
@@ -148,10 +138,10 @@ Nightly snapshot to `snapshot`: **PENDING #22**. The command exists (`npm run sn
 Take a backup (section 4) **before** every deploy; it is the rollback point for data.
 
 - **Code**: check out the previous release commit in `/srv/datumleaf/app`, `npm ci && npm run build`, restart. If the new release changed the SQLite schema, the old code may not read it: restore the pre-deploy backup instead, and tell the owner which writes since then are lost before doing so.
-- **MemNet** (bad pin, Pi fault, Pi lost): set `DATUMLEAF_MEMNET=0` and restart; the service runs on SQLite alone. Reinstall the previous pin or a new Pi, set `DATUMLEAF_MEMNET=1`, restart, and refill with `rebuild.ts --hot` or let parts load on demand. No data is lost.
+- **MemNet** (bad pin, desk refusing with 409, Pi fault, Pi lost): set `DATUMLEAF_MEMNET=0` and restart; the service runs on SQLite alone. When the desk and its cluster are healthy again (Devicor's side), set `DATUMLEAF_MEMNET=1`, restart, and refill with `rebuild.ts --hot` or let parts load on demand. No data is lost.
 - **SQLite lost or corrupt**: the service turns degraded by itself (reads from the `snapshot` checkout with `degraded: true` and `as_of`; writes refused with `store_unavailable`). Stop it, restore the newest off-droplet copy to a new file, check sha256 and `integrity_check`, point `DATUMLEAF_DB` at it, start, run section 5. With no usable copy, last resort: `npx tsx src/cli/rebuild.ts --from-snapshot /srv/datumleaf/snapshot --db <new-file>`, which loses every event after the last merged snapshot. That choice is the owner's.
-- **Tailscale ACL**: restore the previous policy file. **DNS or proxy**: restore the previous record or proxy config.
+- **Front desk entry**: remove or revoke `products.datumleaf` in the desk's `gateway.json` (restart the desk); the service falls back as for MemNet above. **DNS or proxy**: restore the previous record or proxy config.
 
 ## 7. Not decided here
 
-Disk size and droplet plan; backup frequency and target; whether a file journal is kept beside `events`; MemNet hot-set size and `MEMNET_MAX_SESSIONS` measured on the chosen Pi; proxy rate limits; whether `gateway.host` (a tailnet address) may sit in the public `config/memnet.json`. All are the owner's, with Devicor.
+Disk size and droplet plan; backup frequency and target; whether a file journal is kept beside `events`; MemNet hot-set size against the shared cluster's `MEMNET_MAX_SESSIONS`; the `version_pin` (issue #51; no evidence in this repo that any MemNet release contains #343, #344 and #346, so it stays `UNSET`); proxy rate limits. All are the owner's, with Devicor. The 2026-12-13 plan (MemNet on a Pi over Tailscale, reached directly) is replaced by the shared front desk on the droplet.

@@ -10,7 +10,7 @@ import { loadConfig } from '../core/store.js';
 import { MemnetClient } from '../memnet/client.js';
 import { loadMemnetConfig } from '../memnet/config.js';
 import { MemnetMirrorTarget } from '../memnet/mirror-target.js';
-import { TcpGatewayTransport, credentialFromEnv } from '../memnet/transport.js';
+import { HttpGatewayTransport, credentialFromEnv } from '../memnet/transport.js';
 import { Mirror, type MirrorTarget } from '../service/mirror.js';
 import { SqliteStore } from '../sqlite/store.js';
 
@@ -131,9 +131,10 @@ async function replayCheck(store: SqliteStore, snapParts: { data: { part: { id: 
 /** A MemnetMirrorTarget from config/memnet.json; the credential is read from its environment variable, never printed. */
 function memnetTarget(): { target: MirrorTarget; close(): Promise<void> } {
   const c = loadMemnetConfig();
-  const transport = new TcpGatewayTransport({
+  const transport = new HttpGatewayTransport({
     host: c.gateway.host,
     port: c.gateway.port,
+    path: c.gateway.path,
     credential: credentialFromEnv(c.gateway.credential_env),
     timeoutMs: c.gateway.timeout_ms,
   });

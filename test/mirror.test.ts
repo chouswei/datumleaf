@@ -10,7 +10,7 @@ import {
   loadData, nextEvent,
   type EventBody, type HistoryEvent, type LoadedFile, type PartFile, type SpecRecord, type StoreWrite,
 } from '../src/core/index.js';
-import { MemnetClient, PART_SESSION_MAP, TcpGatewayTransport, unb64, type GatewayReply, type MemnetTransport } from '../src/memnet/index.js';
+import { MemnetClient, PART_SESSION_MAP, HttpGatewayTransport, unb64, type GatewayReply, type MemnetTransport } from '../src/memnet/index.js';
 import { MemnetMirrorTarget } from '../src/memnet/mirror-target.js';
 import { partSessionBatch, readPartSession } from '../src/memnet/store.js';
 import { Mirror, type EnsureResult, type MirrorTarget } from '../src/service/mirror.js';
@@ -338,7 +338,7 @@ describe('Mirror.catchUp (fake target)', () => {
 
 /** A transport whose gateway can be swapped, as when MemNet is killed and comes back on another port. */
 class SwitchTransport implements MemnetTransport {
-  constructor(public inner: TcpGatewayTransport) {}
+  constructor(public inner: HttpGatewayTransport) {}
   call(args: string[], stdin?: string): Promise<GatewayReply> {
     return this.inner.call(args, stdin);
   }
@@ -347,7 +347,7 @@ class SwitchTransport implements MemnetTransport {
   }
 }
 
-const tcp = (gw: FakeGateway) => new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED, timeoutMs: 2000 });
+const tcp = (gw: FakeGateway) => new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED, timeoutMs: 2000 });
 
 describe('MemnetMirrorTarget against the fake MemNet', () => {
   let gw: FakeGateway;

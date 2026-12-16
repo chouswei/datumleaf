@@ -23,8 +23,8 @@ This work was built without reading the MemNet repository. These parts follow th
 
 | What | Where | Source |
 |---|---|---|
-| Gateway framing: one JSON line each way, `{id, auth: "Bearer …", args, stdin}` and `{id, exit, stdout, stderr}` or `{id, error}` | `encodeRequest`, `decodeReply` in `transport.ts` | assumed; check `docs/operations/product-gateway-contract.md` |
-| Opening a session with its map on stdin (`session open --map-stdin --ttl N`) | `COMMANDS.open` in `client.ts` | assumed; the spike used `--map-file`, which a gateway cannot pass |
+| Gateway wire: HTTP `POST /gateway`, bearer header, `{args, stdin}` and `{exit_code, stdout, stderr}`, status table | `encodeRequest`, `decodeReply`, `statusError` in `transport.ts` | MemNet's product gateway contract (read 2026-12-16 from the front-desk notes, not yet re-checked against the pinned release) |
+| Opening a session with its map on stdin (`session open --map-stdin --ttl N`) | `COMMANDS.open` in `client.ts` | assumed; the spike used `--map-file`, which the desk forwards as a path on the serve, not a file the droplet holds. `session open` is one of the session-less verbs the desk allows |
 | `gql_read` command and JSON reply (`query gql_read --session … --stdin --format json`, rows as objects) | `COMMANDS.gqlRead`, `parseRows` | assumed from #346's description |
 | `SET n.a = 1, n.b = 2` (several properties in one SET) and `WHERE n.k > x` | `gql.ts` | assumed (standard GQL); the spike used one property per SET |
 | A `MATCH … SET` that matches nothing refuses the whole batch | store guards | measured in the spike (section 8) |

@@ -10,7 +10,7 @@ import {
   type EventBody, type HistoryEvent, type LoadedFile, type PartFile, type Source, type StoreData, type StorePort, type StoreWrite,
   loadData,
 } from '../src/core/index.js';
-import { MemnetClient, MemnetStore, TcpGatewayTransport } from '../src/memnet/index.js';
+import { MemnetClient, MemnetStore, HttpGatewayTransport } from '../src/memnet/index.js';
 import { SessionMap } from '../src/service/session-map.js';
 import { SqliteStore } from '../src/sqlite/store.js';
 import { FakeGateway } from './fixtures/fake-memnet.js';
@@ -40,7 +40,7 @@ const IMPLEMENTATIONS: { name: string; make: () => Promise<Harness> }[] = [
       const dir = makeStore();
       const mapDir = mkdtempSync(path.join(os.tmpdir(), 'datumleaf-memnet-map-'));
       const gw = await new FakeGateway('test-credential').start();
-      const client = new MemnetClient({ transport: new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: 'test-credential' }) });
+      const client = new MemnetClient({ transport: new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: 'test-credential' }) });
       const store = new MemnetStore(client, SessionMap.open(path.join(mapDir, 'sessions.json')));
       await store.importData(loadData(dir));
       return {

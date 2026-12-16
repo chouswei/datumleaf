@@ -1,12 +1,14 @@
 // The MemNet client and MemnetStore (issue #17) against a fake MemNet behind a fake product gateway on a loopback TCP
 // port (test/fixtures/fake-memnet.ts). MemNet itself is not installed here. Fake data only.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadData, nextEvent, type LoadedFile, type PartFile } from '../src/core/index.js';
 import {
-  GatewayError, MemnetClient, MemnetConfigError, MemnetError, MemnetStore, PART_SESSION_MAP, PERSIST_OFF_REASON, TcpGatewayTransport,
+  GatewayError, MemnetClient, MemnetConfigError, MemnetError, MemnetStore, PART_SESSION_MAP, PERSIST_OFF_REASON, HttpGatewayTransport,
   b64, create, credentialFromEnv, loadMemnetConfig, matchSet, memnetConfigProblems, pinProblems, plainDecimal, readMemnetConfig, readQuery, str,
   type MemnetConfig,
 } from '../src/memnet/index.js';
@@ -56,7 +58,7 @@ describe('config/memnet.json', () => {
   it('records the required server settings, durable writes and TCP', () => {
     const c = readMemnetConfig();
     expect(c.server_settings).toEqual({ MEMNET_PERSIST: 'full', MEMNET_SAVE_ON_EXPIRE: '1', MEMNET_RELOAD_EXPIRED: '1' });
-    expect(c).toMatchObject({ durable_writes: true, transport: 'tcp' });
+    expect(c).toMatchObject({ durable_writes: true, transport: 'http', gateway: { host: '127.0.0.1', port: 18770, path: '/gateway' } });
     expect(c.version_pin.requires).toEqual([343, 344, 346]);
   });
 
@@ -78,9 +80,11 @@ describe('config/memnet.json', () => {
     expect(memnetConfigProblems({ ...pinned(), server_settings: { MEMNET_PERSIST: 'off' } }).join()).toMatch(/MEMNET_PERSIST.*MEMNET_SAVE_ON_EXPIRE.*MEMNET_RELOAD_EXPIRED/);
   });
 
-  it('refuses any transport but TCP', () => {
-    expect(memnetConfigProblems({ ...pinned(), transport: 'ipc' as MemnetConfig['transport'] }).join()).toMatch(/transport must be "tcp"/);
+  it('refuses any transport but HTTP, and a gateway path without a leading slash', () => {
+    expect(memnetConfigProblems({ ...pinned(), transport: 'tcp' as MemnetConfig['transport'] }).join()).toMatch(/transport must be "http"/);
     expect(memnetConfigProblems(pinned()).join()).not.toMatch(/transport/);
+    const c = pinned();
+    expect(memnetConfigProblems({ ...c, gateway: { ...c.gateway, path: 'gateway' } }).join()).toMatch(/gateway.path/);
   });
 });
 
@@ -95,7 +99,7 @@ describe('product gateway transport', () => {
   });
 
   it('refuses a wrong credential without ever showing a credential', async () => {
-    const t = new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: 'wrong-credential-xyz' });
+    const t = new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: 'wrong-credential-xyz' });
     const err = await t.call(['session', 'limits', '--session', 'mn_00000000']).catch((e) => e);
     expect(err).toBeInstanceOf(GatewayError);
     expect(err.code).toBe('refused');
@@ -104,20 +108,91 @@ describe('product gateway transport', () => {
   });
 
   it('is refused serve and admin by the gateway', async () => {
-    const t = new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED });
+    const t = new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED });
     for (const cmd of ['serve', 'admin']) await expect(t.call([cmd])).rejects.toThrow(/refused/);
     await t.close();
   });
 
+  it('sends one HTTP POST /gateway with a JSON content type, the bearer header, and only args and stdin in the body', async () => {
+    const t = new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED });
+    await t.call(['session', 'limits', '--session', 'mn_00000000']);
+    await t.call(['mutate', '--session', 'mn_00000000', '--stdin'], 'CREATE (:A {id: 1})\n');
+    await t.close();
+    expect(gw.seen).toHaveLength(2);
+    const [a, b] = gw.seen;
+    expect(a).toMatchObject({ method: 'POST', url: '/gateway' });
+    expect(a.headers['content-type']).toBe('application/json');
+    expect(a.headers.authorization).toBe(`Bearer ${CRED}`);
+    expect(JSON.parse(a.body)).toEqual({ args: ['session', 'limits', '--session', 'mn_00000000'] });
+    expect(JSON.parse(b.body)).toEqual({ args: ['mutate', '--session', 'mn_00000000', '--stdin'], stdin: 'CREATE (:A {id: 1})\n' });
+    expect(a.body).not.toContain(CRED);
+    expect(b.body).not.toMatch(/auth|Bearer/);
+  });
+
+  it('uses the configured path', async () => {
+    const t = new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, path: '/elsewhere', credential: CRED });
+    await expect(t.call(['version'])).rejects.toMatchObject({ code: 'protocol', message: expect.stringContaining('HTTP 404') });
+    expect(gw.seen[0].url).toBe('/elsewhere');
+    await t.close();
+  });
+
+  it('returns the engine exit code and lines as they are, also when the exit code is not 0', async () => {
+    const t = new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED });
+    const r = await t.call(['session', 'limits', '--session', 'mn_00000000']);
+    expect(r.exit).toBe(1);
+    expect(r.stderr).toMatch(/session_not_found/);
+    await t.close();
+  });
+
+  it('maps the desk refusals and statuses to errors without showing the body or the credential', async () => {
+    const t = new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED });
+    const cases: Array<[number, string, string]> = [
+      [400, 'refused', 'gateway_bad_request'],
+      [401, 'refused', 'gateway_auth'],
+      [403, 'refused', 'gateway_forbidden_session'],
+      [409, 'refused', 'gateway_backend_version_mismatch'],
+      [413, 'refused', 'gateway_body_too_large'],
+      [502, 'unreachable', 'gateway_backend_unreachable'],
+    ];
+    for (const [status, code, gcode] of cases) {
+      gw.forceStatus = { status, body: JSON.stringify({ exit_code: 2, stdout: '', stderr: `${gcode}|SECRET-DETAIL ${CRED}\n` }) };
+      const err = await t.call(['version']).catch((e) => e);
+      expect(err).toBeInstanceOf(GatewayError);
+      expect(err.code).toBe(code);
+      expect(err.message).toContain(`HTTP ${status} ${gcode}`);
+      expect(err.message).not.toMatch(/SECRET-DETAIL|fake-product-credential/);
+    }
+    for (const status of [404, 500, 503]) {
+      gw.forceStatus = { status, body: '<html>proxy page</html>' };
+      await expect(t.call(['version'])).rejects.toMatchObject({ code: 'protocol', message: expect.stringContaining(`HTTP ${status}`) });
+    }
+    gw.forceStatus = { status: 200, body: 'not json' };
+    await expect(t.call(['version'])).rejects.toMatchObject({ code: 'protocol' });
+    gw.forceStatus = { status: 200, body: JSON.stringify({ exit: 0, stdout: '', stderr: '' }) };
+    await expect(t.call(['version'])).rejects.toMatchObject({ code: 'protocol' });
+    await t.close();
+  });
+
+  it('times out when the desk does not answer, and refuses calls after close', async () => {
+    const stalled = http.createServer(() => undefined);
+    await new Promise<void>((r) => stalled.listen(0, '127.0.0.1', r));
+    const t = new HttpGatewayTransport({ host: '127.0.0.1', port: (stalled.address() as AddressInfo).port, credential: CRED, timeoutMs: 100 });
+    await expect(t.call(['version'])).rejects.toMatchObject({ code: 'timeout' });
+    await t.close();
+    await expect(t.call(['version'])).rejects.toMatchObject({ code: 'closed' });
+    stalled.closeAllConnections();
+    await new Promise<void>((r) => stalled.close(() => r()));
+  });
+
   it('reconnects after the connection drops, and reports an unreachable gateway', async () => {
-    const t = new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED });
+    const t = new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED });
     expect((await t.call(['session', 'limits', '--session', 'mn_00000000'])).stderr).toMatch(/session_not_found/);
     gw.dropConnections();
     await new Promise((r) => setTimeout(r, 20));
     expect((await t.call(['session', 'limits', '--session', 'mn_00000000'])).exit).toBe(1);
     await t.close();
     await gw.stop();
-    const t2 = new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED, timeoutMs: 500 });
+    const t2 = new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED, timeoutMs: 500 });
     await expect(t2.call(['session', 'limits'])).rejects.toMatchObject({ code: 'unreachable' });
     await t2.close();
     gw = await new FakeGateway(CRED).start();
@@ -129,7 +204,7 @@ describe('MemnetClient', () => {
   let client: MemnetClient;
   beforeEach(async () => {
     gw = await new FakeGateway(CRED).start();
-    client = new MemnetClient({ transport: new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }), pageSize: 2 });
+    client = new MemnetClient({ transport: new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }), pageSize: 2 });
   });
   afterEach(async () => { await client.close(); await gw.stop(); });
 
@@ -149,7 +224,7 @@ describe('MemnetClient', () => {
 
   it('treats durable_failed as a failure even when the reply exits 0', async () => {
     // the fake gateway always exits 1 with durable_failed; a stub transport shows the stderr check on its own
-    const stub = new MemnetClient({ transport: { call: async () => ({ exit: 0, stdout: '', stderr: 'error: durable_failed (in RAM, not on disk)\n' }), close: async () => undefined } as unknown as TcpGatewayTransport });
+    const stub = new MemnetClient({ transport: { call: async () => ({ exit: 0, stdout: '', stderr: 'error: durable_failed (in RAM, not on disk)\n' }), close: async () => undefined } as unknown as HttpGatewayTransport });
     const line = create('EVT', { seq: 1, type: 'x', ts: 't', key_id: '', hash: 'h', prev_hash: 'p', ev_b64: '' });
     await expect(stub.mutate('mn_00000000', [line])).rejects.toMatchObject({ code: 'durable_failed' });
   });
@@ -207,7 +282,7 @@ describe('MemnetStore', () => {
     dir = makeStore();
     mapDir = mkdtempSync(path.join(os.tmpdir(), 'datumleaf-memnet-'));
     gw = await new FakeGateway(CRED).start();
-    client = new MemnetClient({ transport: new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }) });
+    client = new MemnetClient({ transport: new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }) });
     map = SessionMap.open(path.join(mapDir, 'sessions.json'));
     s = new MemnetStore(client, map);
     await s.importData(loadData(dir));
@@ -295,7 +370,7 @@ describe('MemnetStore', () => {
 
   /** The audit log as MemNet holds it, read by a fresh store on its own connection. */
   async function heldEvents() {
-    const c = new MemnetClient({ transport: new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }) });
+    const c = new MemnetClient({ transport: new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }) });
     try { return await new MemnetStore(c, map).readEvents(); } finally { await c.close(); }
   }
 
@@ -305,7 +380,7 @@ describe('MemnetStore', () => {
     const file = (await s.readPart('ex.ex1000'))!;
     const evA = nextEvent(before.at(-1), { ...edit(principal('alice', 'claude'), REC0, 1), ts: new Date().toISOString() }, signerFor('alice'));
     const evB = nextEvent(before.at(-1), { ...edit(principal('bob', 'gpt'), REC0, 1), ts: new Date().toISOString() }, signerFor('bob'));
-    const clientB = new MemnetClient({ transport: new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }) });
+    const clientB = new MemnetClient({ transport: new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED }) });
     const b = new MemnetStore(clientB, map);
     // B passes its own stale-head check on the old head; A then writes before B's catalog batch is sent, as another
     // process would. Only the guard in B's catalog batch can refuse B now.

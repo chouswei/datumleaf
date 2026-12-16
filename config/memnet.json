@@ -13,10 +13,11 @@
     "MEMNET_RELOAD_EXPIRED": "1"
   },
   "durable_writes": true,
-  "transport": "tcp",
+  "transport": "http",
   "gateway": {
     "host": "127.0.0.1",
-    "port": 0,
+    "port": 18770,
+    "path": "/gateway",
     "credential_env": "DATUMLEAF_MEMNET_CREDENTIAL",
     "timeout_ms": 10000
   },

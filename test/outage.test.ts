@@ -17,7 +17,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GitStore, loadData, type Principal, type StorePort } from '../src/core/index.js';
 import { memnetHealth } from '../src/memnet/health.js';
-import { MemnetClient, TcpGatewayTransport, type GatewayReply, type MemnetTransport } from '../src/memnet/index.js';
+import { MemnetClient, HttpGatewayTransport, type GatewayReply, type MemnetTransport } from '../src/memnet/index.js';
 import { MemnetMirrorTarget } from '../src/memnet/mirror-target.js';
 import type { Plan } from '../src/server/apply.js';
 import { createServer } from '../src/server/server.js';
@@ -202,7 +202,7 @@ class SwitchTransport implements MemnetTransport {
     return this.inner.close();
   }
 }
-const tcp = (gw: FakeGateway) => new TcpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED, timeoutMs: 2000 });
+const tcp = (gw: FakeGateway) => new HttpGatewayTransport({ host: '127.0.0.1', port: gw.port, credential: CRED, timeoutMs: 2000 });
 
 describe('health: memnetHealth', () => {
   let gw: FakeGateway;
