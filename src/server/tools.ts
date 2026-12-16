@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { currentVersion } from '../core/index.js';
 import type { Ctx, Envelope } from './apply.js';
 import * as R from './read.js';
-import { ToolError, loadView, type Json } from './view.js';
+import { ToolError, loadView, type Json, type View } from './view.js';
 import * as W from './write.js';
 
 const stat = z.enum(['min', 'typ', 'max']);
@@ -68,9 +68,22 @@ async function withCheck(ctx: Ctx, pending: Promise<Envelope>, specId: string): 
   };
 }
 
+/**
+ * #20: an answer built from a fallback snapshot is marked degraded true with as_of, the last seq of that snapshot. The
+ * mark comes from the view's own data (the snapshot it was built from), never from a later health() call, so a store
+ * that changes mode while the read is in flight cannot mark a SQLite answer or unmark a fallback one. Normal answers
+ * gain nothing.
+ */
+function degradedMark(v: View, out: Json): Json {
+  return v.degraded ? { ...out, degraded: true, as_of: v.degraded.as_of } : out;
+}
+
 export function registerTools(server: McpServer, ctx: Ctx): void {
   const read = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (v: Awaited<ReturnType<typeof loadView>>, a: z.infer<z.ZodObject<S>>) => Json) =>
-    server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: true, openWorldHint: false } }, guard(async (a: z.infer<z.ZodObject<S>>) => f(await loadView(ctx), a)) as any);
+    server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: true, openWorldHint: false } }, guard(async (a: z.infer<z.ZodObject<S>>) => {
+      const v = await loadView(ctx);
+      return degradedMark(v, f(v, a));
+    }) as any);
   const writeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, f: (a: any) => Json | Promise<Json>) =>
     server.registerTool(name, { description, inputSchema: { ...shape, ...common }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } }, guard(f) as any);
 
