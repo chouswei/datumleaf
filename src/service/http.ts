@@ -182,6 +182,9 @@ function memnetClient(): { client: MemnetClient; close(): Promise<void> } {
   return { client, close: () => transport.close() };
 }
 
+/** How long close() waits for requests in flight and the write queue before it cuts connections. */
+const CLOSE_DRAIN_MS = 10_000;
+
 const SEED_COMMAND = 'npx tsx src/cli/rebuild.ts --from-snapshot <dir> --db <file>';
 
 /**
@@ -208,6 +211,8 @@ export async function startHosted(config: HostedConfig): Promise<{ url: string; 
   let hosted: HostedCtx;
   let server: http.Server;
   let stopped = false;
+  let active = 0; // requests whose response has not closed
+  const whenIdle: (() => void)[] = [];
   try {
     if (config.memnet) memnet = memnetClient();
     primary = SqliteStore.open(config.dbFile, memnet
@@ -266,7 +271,14 @@ export async function startHosted(config: HostedConfig): Promise<{ url: string; 
     };
 
     const handler = createHostedHandler({ root, store, hosted, maxBodyBytes: config.maxBodyBytes, health });
-    const listening = http.createServer(handler);
+    const listening = http.createServer((req, res) => {
+      active++;
+      res.once('close', () => {
+        active--;
+        if (active === 0) for (const f of whenIdle.splice(0)) f();
+      });
+      handler(req, res);
+    });
     server = listening;
     await new Promise<void>((resolve, reject) => {
       listening.once('error', reject);
@@ -287,15 +299,38 @@ export async function startHosted(config: HostedConfig): Promise<{ url: string; 
   const host = config.bind.includes(':') ? `[${config.bind}]` : config.bind;
   const url = `http://${host}:${port}`;
 
+  const ctx = hosted;
+  const noActive = () => (active === 0 ? Promise.resolve() : new Promise<void>((resolve) => whenIdle.push(resolve)));
+  /** Until no request is open and the write queue has settled (a submit whose client went away still runs), or `ms` pass. */
+  const drain = async (ms: number): Promise<void> => {
+    let timedOut = false;
+    let t: NodeJS.Timeout | undefined;
+    const deadline = new Promise<void>((resolve) => {
+      t = setTimeout(() => { timedOut = true; resolve(); }, ms);
+      t.unref();
+    });
+    try {
+      for (;;) {
+        const tail = ctx.queue;
+        await Promise.race([Promise.all([noActive(), tail]), deadline]);
+        if (timedOut || (active === 0 && ctx.queue === tail)) return;
+      }
+    } finally {
+      clearTimeout(t);
+    }
+  };
+
   let closing: Promise<void> | undefined;
   const close = () => {
     closing ??= (async () => {
       stopped = true;
       clearInterval(timer);
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve());
-        server.closeAllConnections();
-      });
+      // stop accepting (idle keep-alive connections close now), let requests in flight and the write queue settle, bounded,
+      // then cut what is left; only then close the stores, so no write meets a closed database
+      const serverClosed = new Promise<void>((resolve) => server.close(() => resolve()));
+      await drain(CLOSE_DRAIN_MS);
+      server.closeAllConnections();
+      await serverClosed;
       await store.check().catch(() => undefined); // let a check in flight settle before the database closes
       db.close();
       await memnet?.close().catch(() => undefined);

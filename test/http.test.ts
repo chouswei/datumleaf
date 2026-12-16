@@ -407,6 +407,30 @@ describe('hosted MCP over HTTP: startHosted', () => {
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('close() lets a write in flight finish before it closes the stores', async () => {
+    const h = await start();
+    const { call } = await connect(h.url);
+    let entered!: () => void;
+    const inside = new Promise<void>((resolve) => { entered = resolve; });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const orig = DegradedStore.prototype.health;
+    const spy = vi.spyOn(DegradedStore.prototype, 'health').mockImplementationOnce(async function (this: DegradedStore) {
+      entered();
+      await gate;
+      return orig.call(this);
+    });
+    cleanup.push(() => spy.mockRestore());
+    const pending = call('prepare_write', prepareArgs('dispute', disputeRec0));
+    await inside; // the prepare holds the write queue
+    const closed = h.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    release();
+    expect(await pending).toMatchObject({ ok: true, effect: 'prepared' });
+    await closed;
+    await expect(fetch(new URL('/healthz', h.url))).rejects.toThrow();
+  });
+
   it('close() stops the listener', async () => {
     const h = await start();
     expect((await healthz(h.url)).status).toBe(200);
