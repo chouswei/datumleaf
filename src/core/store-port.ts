@@ -81,6 +81,11 @@ export interface StoreWrite {
   sources?: LoadedFile<Source>[];
   /** the global head this write was planned on; a different current head refuses the write */
   expected: StoreHead;
+  /**
+   * The rev each named part had when this write was planned. A store that keeps part revs refuses the write, with
+   * nothing changed, when one differs; other stores ignore it.
+   */
+  partRevs?: Record<string, number>;
   /** who and why, for the store's own record (the git store puts it in the commit message) */
   meta: { tool: string; summary: string; operator_id: string; run_id: string };
   /** Called with the data as stored, before the write is made final; any error undoes the write. */
