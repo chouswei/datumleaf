@@ -1,0 +1,314 @@
+// Hosted MCP over HTTP (#21). createHostedHandler serves one stateless streamable-HTTP MCP endpoint (POST /mcp, a fresh
+// McpServer and transport per request) with the 9 read tools and the hosted write tools (prepare_write, submit_write),
+// never the local write tools; GET /healthz answers from a health callback. startHosted wires the stores: SQLite as the
+// primary, a GitStore on the snapshot checkout as the read-only fallback, both under a DegradedStore that a timer checks;
+// with MemNet on, a Mirror to MemNet that each commit reloads and that catches up when MemNet comes back. No credential
+// is read here except through the MemNet config's own environment variable, and none is stored or printed.
+import { readFileSync, realpathSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { GitStore, PACKAGE_ROOT, type StorePort } from '../core/index.js';
+import { MemnetClient } from '../memnet/client.js';
+import { loadMemnetConfig } from '../memnet/config.js';
+import { memnetHealth } from '../memnet/health.js';
+import { MemnetMirrorTarget } from '../memnet/mirror-target.js';
+import { TcpGatewayTransport, credentialFromEnv } from '../memnet/transport.js';
+import { registerReadTools } from '../server/tools.js';
+import type { Json } from '../server/view.js';
+import { SqliteStore } from '../sqlite/store.js';
+import { hostedConfigFromEnv, type HostedConfig } from './config.js';
+import { DegradedStore, type CheckResult } from './degraded.js';
+import { registerHostedWriteTools } from './hosted-tools.js';
+import { Mirror } from './mirror.js';
+import { hostedCtx, type HostedCtx } from './prepare.js';
+
+export interface HostedHandlerOptions {
+  /** the data root: config/ and vocab/ come from here */
+  root: string;
+  store: StorePort;
+  hosted: HostedCtx;
+  maxBodyBytes: number;
+  health: () => Promise<Json>;
+}
+
+const VERSION = (() => {
+  try {
+    return JSON.parse(readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).version as string;
+  } catch {
+    return '0.0.0';
+  }
+})();
+
+const INSTRUCTIONS =
+  'Datumleaf (hosted): cited electronic part specifications with evidence states (extracted, checked, verified) and a disputed overlay. States are evidence levels, not guarantees; the manufacturer datasheet governs. Never returns distributor data; follow the `related` block to pcbparts. Writes are two steps: prepare_write returns the exact text to sign, you sign it with your own enrolled key, and submit_write sends the signature. The service never holds your key. A reply marked degraded is true as of the audit seq it names, and writes are refused until the store is back.';
+
+class BodyTooLarge extends Error {}
+
+function sendJson(res: http.ServerResponse, status: number, body: Json, headers: Record<string, string> = {}): void {
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  const text = JSON.stringify(body);
+  res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text), ...headers });
+  res.end(text);
+}
+
+const jsonRpcError = (code: number, message: string): Json => ({ jsonrpc: '2.0', error: { code, message }, id: null });
+
+const tooLarge = (res: http.ServerResponse) => sendJson(res, 413, { ok: false, error: 'request_too_large', retryable: false }, { connection: 'close' });
+
+/** Read the whole body, refusing it as soon as it passes `limit` bytes. */
+function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let done = false;
+    const onData = (chunk: Buffer) => {
+      if (done) return;
+      size += chunk.length;
+      if (size > limit) {
+        done = true;
+        chunks.length = 0;
+        req.off('data', onData);
+        req.resume(); // drain the rest without keeping it
+        reject(new BodyTooLarge());
+        return;
+      }
+      chunks.push(chunk);
+    };
+    req.on('data', onData);
+    req.once('end', () => {
+      if (!done) {
+        done = true;
+        resolve(Buffer.concat(chunks));
+      }
+    });
+    req.once('error', (e) => {
+      if (!done) {
+        done = true;
+        reject(e);
+      }
+    });
+  });
+}
+
+async function handleMcpPost(o: HostedHandlerOptions, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const declared = req.headers['content-length'];
+  if (declared !== undefined && Number(declared) > o.maxBodyBytes) {
+    tooLarge(res);
+    req.resume();
+    return;
+  }
+  let raw: Buffer;
+  try {
+    raw = await readBody(req, o.maxBodyBytes);
+  } catch (e) {
+    if (e instanceof BodyTooLarge) tooLarge(res);
+    else sendJson(res, 400, jsonRpcError(-32700, 'Parse error: the request body could not be read'));
+    return;
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(raw.toString('utf8'));
+  } catch {
+    sendJson(res, 400, jsonRpcError(-32700, 'Parse error: the request body is not JSON'));
+    return;
+  }
+
+  const server = new McpServer({ name: 'datumleaf', version: VERSION }, { instructions: INSTRUCTIONS });
+  registerReadTools(server, { root: o.root, store: o.store });
+  registerHostedWriteTools(server, o.hosted);
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  res.on('close', () => {
+    void transport.close().catch(() => undefined);
+    void server.close().catch(() => undefined);
+  });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, body);
+}
+
+/** The request handler for the hosted service: POST /mcp, GET /healthz; everything else is refused with JSON. */
+export function createHostedHandler(o: HostedHandlerOptions): (req: http.IncomingMessage, res: http.ServerResponse) => void {
+  return (req, res) => {
+    let pathname: string;
+    try {
+      pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+    } catch {
+      pathname = '';
+    }
+    const method = req.method ?? 'GET';
+    const run = async () => {
+      if (pathname === '/mcp') {
+        if (method === 'POST') return handleMcpPost(o, req, res);
+        req.resume();
+        return sendJson(res, 405, jsonRpcError(-32000, 'Method not allowed: this stateless endpoint takes POST only'), { allow: 'POST' });
+      }
+      if (pathname === '/healthz') {
+        req.resume();
+        if (method !== 'GET' && method !== 'HEAD') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, { allow: 'GET' });
+        let body: Json;
+        try {
+          body = await o.health();
+        } catch {
+          return sendJson(res, 503, { ok: false, error: 'health_unavailable' });
+        }
+        return sendJson(res, 200, body);
+      }
+      req.resume();
+      return sendJson(res, 404, { ok: false, error: 'not_found' });
+    };
+    run().catch(() => {
+      if (!res.headersSent) sendJson(res, 500, jsonRpcError(-32603, 'Internal error'));
+      else res.end();
+    });
+  };
+}
+
+/** The MemNet client from config/memnet.json; the credential comes from its environment variable and is never printed. */
+function memnetClient(): { client: MemnetClient; close(): Promise<void> } {
+  const c = loadMemnetConfig();
+  const transport = new TcpGatewayTransport({
+    host: c.gateway.host,
+    port: c.gateway.port,
+    credential: credentialFromEnv(c.gateway.credential_env),
+    timeoutMs: c.gateway.timeout_ms,
+  });
+  const client = new MemnetClient({ transport, ttlMinutes: c.session_ttl_minutes, pageSize: c.read_page_size });
+  return { client, close: () => transport.close() };
+}
+
+/** Start the hosted service on config.bind:config.port; url carries the real port (port 0 picks a free one). */
+export async function startHosted(config: HostedConfig): Promise<{ url: string; close(): Promise<void> }> {
+  const root = path.resolve(config.dataDir);
+  let mirror: Mirror | undefined;
+  let memnet: { client: MemnetClient; close(): Promise<void> } | undefined;
+  if (config.memnet) memnet = memnetClient();
+
+  const primary = SqliteStore.open(config.dbFile, memnet
+    ? {
+      // each commit reloads the parts it touched in MemNet; a failed reload leaves them pending for catchUp
+      onCommitted: async (c) => {
+        if (!mirror) return;
+        const failed: string[] = [];
+        for (const id of c.partIds) {
+          const r = await mirror.ensureLoaded(id);
+          if (!r.ok) failed.push(r.error);
+        }
+        if (failed.length) throw new Error(failed.join('; '));
+      },
+    }
+    : {});
+  const fallback = new GitStore(path.resolve(config.snapshotDir));
+  let store: DegradedStore;
+  if (memnet) {
+    const client = memnet.client;
+    mirror = new Mirror(primary, new MemnetMirrorTarget(client));
+    store = new DegradedStore(primary, fallback, { mirror, memnet: () => memnetHealth(client) });
+  } else {
+    store = new DegradedStore(primary, fallback);
+  }
+  const hosted = hostedCtx({ root, store });
+
+  let last: CheckResult = await store.check();
+  let stopped = false;
+  const runCheck = () =>
+    store.check().then((r) => {
+      if (!stopped) last = r;
+      return r;
+    }, () => last);
+  const timer = setInterval(() => void runCheck(), config.checkEveryMs);
+  timer.unref();
+
+  const health = async (): Promise<Json> => {
+    const h = await store.health();
+    const mode = h.degraded ? 'degraded' : 'normal';
+    const sqlite = mode === 'degraded' && last.sqlite.ok ? { ok: false, error: h.reason ?? 'sqlite unavailable' } : last.sqlite;
+    const out: Json = {
+      ok: true,
+      mode,
+      sqlite: sqlite.ok ? { ok: true } : { ok: false, error: sqlite.error ?? 'sqlite unavailable' },
+      memnet: memnet ? { up: last.memnet?.up === true } : null,
+      head: h.head,
+    };
+    if (h.degraded) {
+      out.degraded = true;
+      out.as_of = h.degraded.as_of;
+    }
+    return out;
+  };
+
+  const handler = createHostedHandler({ root, store, hosted, maxBodyBytes: config.maxBodyBytes, health });
+  const server = http.createServer(handler);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(config.port, config.bind, () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+  } catch (e) {
+    clearInterval(timer);
+    primary.close();
+    await memnet?.close().catch(() => undefined);
+    throw e;
+  }
+  const { port } = server.address() as AddressInfo;
+  const host = config.bind.includes(':') ? `[${config.bind}]` : config.bind;
+  const url = `http://${host}:${port}`;
+
+  let closing: Promise<void> | undefined;
+  const close = () => {
+    closing ??= (async () => {
+      stopped = true;
+      clearInterval(timer);
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+      await store.check().catch(() => undefined); // let a check in flight settle before the database closes
+      primary.close();
+      await memnet?.close().catch(() => undefined);
+    })();
+    return closing;
+  };
+  return { url, close };
+}
+
+/** `node dist/service/http.js`: read the environment, print only the URL (or the problems' names) and serve. */
+async function main(): Promise<void> {
+  const r = hostedConfigFromEnv(process.env);
+  if (!r.ok) {
+    for (const p of r.problems) console.error(`datumleaf-hosted: ${p}`);
+    process.exit(2);
+  }
+  let h: { url: string; close(): Promise<void> };
+  try {
+    h = await startHosted(r.config);
+  } catch (e) {
+    // the messages here name variables and files, never a credential (credentialFromEnv and the transport redact)
+    console.error(`datumleaf-hosted: could not start: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(1);
+  }
+  console.log(h.url);
+  const stop = () => {
+    void h.close().finally(() => process.exit(0));
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+}
+
+const isMain = (() => {
+  try {
+    return process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+
+if (isMain) await main();
