@@ -4,11 +4,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadData, type EventBody, type HistoryEvent } from '../src/core/index.js';
-import type { StoreHead, StoreWrite } from '../src/core/store-port.js';
+import type { StoreHead, StorePort, StoreWrite } from '../src/core/store-port.js';
 import { MemnetClient, MemnetStore, TcpGatewayTransport } from '../src/memnet/index.js';
-import { Journal } from '../src/service/journal.js';
+import { Journal, JournalError } from '../src/service/journal.js';
 import { SessionMap } from '../src/service/session-map.js';
 import { CATALOG_LANE, GuardedStore, type GuardedAppendResult } from '../src/service/write-guard.js';
 import { chain, principal } from './fixtures/factory.js';
@@ -140,7 +140,8 @@ describe('write guard', () => {
     expect(r.ok).toBe(false);
     expect(r.retryable).toBe(true);
     expect(r.rebuild).toEqual([P1]);
-    if (!r.ok) expect(r.errors.join('\n')).toMatch(/\b4\b/); // names the journaled seq
+    expect(ev.seq).toBe(4);
+    if (!r.ok) expect(r.errors.join('\n')).toMatch(new RegExp(`\\bseqs? ${ev.seq}\\b`)); // names the journaled seq
 
     expect(journal.events()).toEqual([ev]);
     expect(g.needsRebuild()).toEqual([P1]);
@@ -156,7 +157,7 @@ describe('write guard', () => {
     expect(g.needsRebuild()).toEqual([P1]);
   });
 
-  it('runs writes to two parts in parallel; both succeed with distinct seqs', async () => {
+  it('runs writes to two parts one after the other on the global commit lane; both succeed with distinct seqs', async () => {
     const a = eventAfter(base, P1);
     const b = eventAfter(a, P2);
     const [ra, rb] = await Promise.all([g.append(write([a], headOfEvent(base))), g.append(write([b], headOfEvent(a)))]);
@@ -187,6 +188,73 @@ describe('write guard', () => {
     expect(await held).toBe('held');
     expect(await pending).toMatchObject({ ok: true });
     expect(journal.events()).toEqual([ev]);
+  });
+
+  it('journals before it calls the store: a journal that refuses the append leaves MemNet untouched', async () => {
+    const spy = vi.spyOn(journal, 'append').mockRejectedValueOnce(new JournalError('failed', ['fsync failed (test seam)']));
+    const before = mutates();
+    const ev = eventAfter(base, P1);
+    const r = await g.append(write([ev], headOfEvent(base)));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(r).toMatchObject({ ok: false, retryable: true });
+    expect(mutates()).toBe(before); // no mutate at all reached MemNet
+    expect(journal.events()).toEqual([]);
+    expect(await g.head()).toEqual(headOfEvent(base));
+    expect(g.needsRebuild()).toEqual([]);
+  });
+
+  it('marks the part for rebuild, without claiming the write missed the store, when the store head disagrees with the journal', async () => {
+    // the inner store applies the write, but then reports a part head one seq behind the journal
+    const lagging: StorePort = {
+      kind: inner.kind,
+      readCatalog: () => inner.readCatalog(),
+      readPart: (id) => inner.readPart(id),
+      readEvents: (id) => inner.readEvents(id),
+      head: async (id) => {
+        const h = await inner.head(id);
+        return id === undefined ? h : { ...h, last_seq: h.last_seq - 1 };
+      },
+      snapshot: () => inner.snapshot(),
+      health: () => inner.health(),
+      append: (w) => inner.append(w),
+    };
+    const lg = new GuardedStore({ journal, store: lagging });
+    const ev = eventAfter(base, P1);
+    const r = await lg.append(write([ev], headOfEvent(base)));
+    expect(r.ok).toBe(false);
+    expect(r.retryable).toBe(true);
+    expect(r.rebuild).toEqual([P1]);
+    expect(lg.needsRebuild()).toEqual([P1]);
+    expect(journal.events()).toEqual([ev]);
+    expect((await inner.readEvents()).at(-1)).toEqual(ev); // the write did reach the store
+
+    // the store did take the write, so no message may say it did not reach / is not in the store
+    const falseClaim = /did not reach the store|not in the store/;
+    const errs = r.ok ? '' : r.errors.join('\n');
+    expect(errs).toMatch(/does not match the journal/);
+    expect(errs).not.toMatch(falseClaim);
+    const h = await lg.health();
+    expect(h.writable).toBe(false);
+    expect(h.reason ?? '').not.toMatch(falseClaim);
+    const again = await lg.append(write([eventAfter(ev, P1)], headOfEvent(ev)));
+    expect(again).toMatchObject({ ok: false, retryable: true });
+    expect(again.ok ? '' : again.errors.join('\n')).not.toMatch(falseClaim);
+  });
+
+  it('refuses with nothing journaled and nothing sent when the journal is not writable', async () => {
+    // the journal itself would still accept the append: only the guard's writable check can refuse this
+    vi.spyOn(journal, 'writable', 'get').mockReturnValue({ ok: false, code: 'failed', reason: 'disk full (test seam)' });
+    const appendSpy = vi.spyOn(journal, 'append');
+    const before = mutates();
+    const ev = eventAfter(base, P1);
+    const r = await g.append(write([ev], headOfEvent(base)));
+    expect(r).toMatchObject({ ok: false, retryable: true });
+    expect(r.ok ? '' : r.errors.join('\n')).toMatch(/journal is not writable: disk full \(test seam\)/);
+    expect(appendSpy).not.toHaveBeenCalled();
+    expect(mutates()).toBe(before);
+    expect(journal.events()).toEqual([]);
+    expect(g.needsRebuild()).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it('names the catalog lane and reports its kind', () => {
