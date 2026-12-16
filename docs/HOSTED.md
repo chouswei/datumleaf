@@ -20,7 +20,7 @@ Storage: SQLite (`DATUMLEAF_DB`) is the primary store. A git checkout of the sna
 
 ## Run it locally
 
-Needs a Node that has `node:sqlite` (22.5 or later; it prints an ExperimentalWarning, which is harmless).
+Needs Node 22.16 or later (`package.json` engines): `node:sqlite` loads without a flag from 22.13, and the store uses `isTransaction`, added in 22.16. It prints an ExperimentalWarning, which is harmless.
 
 ```sh
 npm ci
