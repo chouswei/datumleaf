@@ -20,8 +20,9 @@ import path from 'node:path';
  * Refilling the map. Git gives the part ids (`rebuildMapFromGit`, the part files in the snapshot). The journal gives
  * each part's events after the snapshot, and so its latest seq (`Journal.eventsForPart`, `Journal.head`). Neither
  * holds session ids: MemNet mints them, so a session id always comes from a new session made when a part misses.
- * Nothing prefills the map at startup today; whether it is prefilled or refilled only on demand is for the rebuild
- * work (#19).
+ * The map is refilled on demand, one entry when a part misses, and is never prefilled at startup. Under design PR 55
+ * (docs/design/storage-hybrid-sqlite-memnet.md, section 3.1) the SQLite `mirror` table (part id, session id, rev)
+ * takes this map's role.
  */
 
 /** A MemNet session id as MemNet mints it. */
