@@ -21,8 +21,10 @@ export interface MirrorCommit {
 export interface SqliteStoreOptions {
   /**
    * Called after each commit, not awaited: the write's result never waits on it or fails for it. When it resolves the
-   * store's mirroredSeq moves to the head it was given; when it throws or rejects, health().detail.mirror_error says why
-   * and mirroredSeq stays, so pendingMirror still lists the parts.
+   * store's mirroredSeq moves to the head it was given (once every earlier commit's hook has settled); when it throws or
+   * rejects, the commit's parts are kept in the mirror_failed table, so pendingMirror lists them and
+   * health().detail.mirror_error says why, until setMirror records each at its current rev. A later success never
+   * clears them.
    */
   onCommitted?: (c: MirrorCommit) => void | Promise<void>;
 }
@@ -84,6 +86,7 @@ CREATE TABLE IF NOT EXISTS events (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS events_part_seq ON events (part_id, seq);
 CREATE TABLE IF NOT EXISTS mirror (part_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, rev INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS mirror_failed (part_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, error TEXT NOT NULL) STRICT;
 CREATE VIRTUAL TABLE IF NOT EXISTS catalog_fts USING fts5 (part_id, family, manufacturer, mpns);
 `;
 
@@ -124,7 +127,12 @@ export class SqliteStore implements StorePort {
   readonly kind = 'sqlite';
   private writable = true;
   private readOnlyReason = 'the sqlite store is read-only';
-  private mirrorError: string | undefined;
+  /** A failure of the mirror bookkeeping itself (the database may be closed); hook failures are kept in mirror_failed. */
+  private bookkeepingError: string | undefined;
+  /** First audit seq of each commit whose hook has not settled yet; mirroredSeq never passes one. */
+  private readonly inFlight = new Set<number>();
+  /** The highest head a hook has resolved for, in this process. */
+  private succeededSeq = 0;
 
   private constructor(private readonly db: DatabaseSync, readonly file: string, readonly opts: SqliteStoreOptions) {}
 
@@ -203,7 +211,8 @@ export class SqliteStore implements StorePort {
   async health(): Promise<StoreHealth> {
     const head = this.globalHead();
     const detail: Record<string, string | number | boolean> = { file: this.file, journal_mode: this.pragmas().journal_mode };
-    if (this.mirrorError !== undefined) detail.mirror_error = this.mirrorError;
+    const mirrorError = this.failedMirrorText() ?? this.bookkeepingError;
+    if (mirrorError !== undefined) detail.mirror_error = mirrorError;
     if (!this.writable) return { readable: true, writable: false, reason: this.readOnlyReason, head, detail };
     return { readable: true, writable: true, head, detail };
   }
@@ -286,7 +295,7 @@ export class SqliteStore implements StorePort {
       const errors = w.verify ? w.verify(this.snapshotNow()) : [];
       if (errors.length) return refuse(errors);
       this.db.exec('COMMIT');
-      this.committed({ partIds: [...touched.keys()], head });
+      this.committed({ partIds: [...touched.keys()], head }, current.last_seq + 1);
       return { ok: true, head, events: w.events };
     } catch (e) {
       if (this.db.isTransaction) this.db.exec('ROLLBACK');
@@ -307,10 +316,15 @@ export class SqliteStore implements StorePort {
       .run('mirrored_seq', String(seq));
   }
 
-  /** The distinct part ids touched by events above mirroredSeq, in the order of the first such event of each. */
+  /**
+   * The distinct part ids touched by events above mirroredSeq, plus the parts of commits whose hook failed and that
+   * setMirror has not recorded at their current rev since, in the order of the first such seq of each.
+   */
   async pendingMirror(): Promise<string[]> {
-    const rows = this.db.prepare(`SELECT part_id FROM events WHERE seq > ? AND part_id IS NOT NULL
-      GROUP BY part_id ORDER BY min(seq)`).all(this.mirroredSeqNow()) as { part_id: string }[];
+    const rows = this.db.prepare(`SELECT part_id FROM (
+        SELECT part_id, min(seq) AS s FROM events WHERE seq > ? AND part_id IS NOT NULL GROUP BY part_id
+        UNION ALL SELECT part_id, seq AS s FROM mirror_failed)
+      GROUP BY part_id ORDER BY min(s), part_id`).all(this.mirroredSeqNow()) as { part_id: string }[];
     return rows.map((r) => r.part_id);
   }
 
@@ -320,9 +334,18 @@ export class SqliteStore implements StorePort {
     return row ? { session_id: row.session_id, rev: Number(row.rev) } : undefined;
   }
 
+  /** Record the part as mirrored at `rev`; at the part's current rev or later this also ends a failed mirror of it. */
   async setMirror(partId: string, sessionId: string, rev: number): Promise<void> {
-    this.db.prepare(`INSERT INTO mirror (part_id, session_id, rev) VALUES (?, ?, ?)
-      ON CONFLICT (part_id) DO UPDATE SET session_id = excluded.session_id, rev = excluded.rev`).run(partId, sessionId, rev);
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare(`INSERT INTO mirror (part_id, session_id, rev) VALUES (?, ?, ?)
+        ON CONFLICT (part_id) DO UPDATE SET session_id = excluded.session_id, rev = excluded.rev`).run(partId, sessionId, rev);
+      this.db.prepare('DELETE FROM mirror_failed WHERE part_id = ? AND ? >= (SELECT rev FROM parts WHERE part_id = ?)').run(partId, rev, partId);
+      this.db.exec('COMMIT');
+    } catch (e) {
+      if (this.db.isTransaction) this.db.exec('ROLLBACK');
+      throw e;
+    }
   }
 
   async dropMirror(partId: string): Promise<void> {
@@ -338,28 +361,64 @@ export class SqliteStore implements StorePort {
   // ---- internals ---------------------------------------------------------------------------------------------------
 
   /**
-   * Hand a commit to onCommitted without awaiting it. A sync throw and a rejection are caught alike: mirror_error says
-   * why and mirroredSeq stays. On success mirroredSeq moves to the head (never back) and mirror_error clears.
+   * Hand a commit to onCommitted without awaiting it. A sync throw and a rejection are caught alike: the commit's parts
+   * go into mirror_failed (durable) with the reason, and stay there until setMirror records each at its current rev. On
+   * success mirroredSeq moves to the head (never back, and never past a commit whose hook has not settled). `start` is
+   * the commit's first audit seq.
    */
-  private committed(c: MirrorCommit): void {
+  private committed(c: MirrorCommit, start: number): void {
     const hook = this.opts.onCommitted;
     if (!hook) return;
+    const hasEvents = c.head.last_seq >= start;
+    if (hasEvents) this.inFlight.add(start);
     Promise.resolve()
       .then(() => hook(c))
       .then(
         () => {
-          if (c.head.last_seq > this.mirroredSeqNow()) this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
-            .run('mirrored_seq', String(c.head.last_seq));
-          this.mirrorError = undefined;
+          this.inFlight.delete(start);
+          this.succeededSeq = Math.max(this.succeededSeq, c.head.last_seq);
+          this.advanceMirroredSeq();
+          this.bookkeepingError = undefined;
         },
         (e: unknown) => {
-          this.mirrorError = `mirror after audit #${c.head.last_seq} failed: ${e instanceof Error ? e.message : String(e)}`;
+          this.inFlight.delete(start);
+          const why = e instanceof Error ? e.message : String(e);
+          const put = this.db.prepare(`INSERT INTO mirror_failed (part_id, seq, error) VALUES (?, ?, ?)
+            ON CONFLICT (part_id) DO UPDATE SET error = excluded.error`);
+          this.db.exec('BEGIN IMMEDIATE');
+          try {
+            for (const id of c.partIds) put.run(id, c.head.last_seq, `after audit #${c.head.last_seq}: ${why}`);
+            this.db.exec('COMMIT');
+          } catch (err) {
+            if (this.db.isTransaction) this.db.exec('ROLLBACK');
+            throw err;
+          }
+          // this commit's parts are kept above, so later successes it held back may now move mirroredSeq
+          this.advanceMirroredSeq();
         },
       )
       .catch((e: unknown) => {
         // the database may be closed by now; the write already returned ok
-        this.mirrorError = `mirror bookkeeping after audit #${c.head.last_seq} failed: ${e instanceof Error ? e.message : String(e)}`;
+        this.bookkeepingError = `mirror bookkeeping after audit #${c.head.last_seq} failed: ${e instanceof Error ? e.message : String(e)}`;
       });
+  }
+
+  /** Move mirroredSeq up to the highest resolved head, but not past a commit whose hook has not settled. */
+  private advanceMirroredSeq(): void {
+    const target = Math.min(this.succeededSeq, ...[...this.inFlight].map((s) => s - 1));
+    if (target > this.mirroredSeqNow()) {
+      this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+        .run('mirrored_seq', String(target));
+    }
+  }
+
+  /** mirror_error for health: the parts whose mirror failed and is not yet recorded, with the reason; undefined when none. */
+  private failedMirrorText(): string | undefined {
+    const rows = this.db.prepare('SELECT part_id, error FROM mirror_failed ORDER BY seq, part_id').all() as { part_id: string; error: string }[];
+    if (!rows.length) return undefined;
+    const shown = rows.slice(0, 5).map((r) => `${r.part_id} ${r.error}`);
+    const more = rows.length > shown.length ? `; and ${rows.length - shown.length} more` : '';
+    return `mirror failed for ${rows.length} part(s): ${shown.join('; ')}${more}`;
   }
 
   private mirroredSeqNow(): number {
