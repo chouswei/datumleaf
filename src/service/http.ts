@@ -202,84 +202,86 @@ export async function startHosted(config: HostedConfig): Promise<{ url: string; 
   if (config.dbFile !== ':memory:' && !existsSync(config.dbFile)) throw missingDbError(config.dbFile);
   let mirror: Mirror | undefined;
   let memnet: { client: MemnetClient; close(): Promise<void> } | undefined;
-  if (config.memnet) memnet = memnetClient();
-
-  const primary = SqliteStore.open(config.dbFile, memnet
-    ? {
-      // each commit reloads the parts it touched in MemNet; a failed reload leaves them pending for catchUp
-      onCommitted: async (c) => {
-        if (!mirror) return;
-        const failed: string[] = [];
-        for (const id of c.partIds) {
-          const r = await mirror.ensureLoaded(id);
-          if (!r.ok) failed.push(r.error);
-        }
-        if (failed.length) throw new Error(failed.join('; '));
-      },
-    }
-    : {});
-  try {
-    await refuseUnseeded(config.dbFile, primary);
-  } catch (e) {
-    primary.close();
-    await memnet?.close().catch(() => undefined);
-    throw e;
-  }
-  const fallback = new GitStore(path.resolve(config.snapshotDir));
+  let primary: SqliteStore | undefined;
+  let timer: NodeJS.Timeout | undefined;
   let store: DegradedStore;
-  if (memnet) {
-    const client = memnet.client;
-    mirror = new Mirror(primary, new MemnetMirrorTarget(client));
-    store = new DegradedStore(primary, fallback, { mirror, memnet: () => memnetHealth(client) });
-  } else {
-    store = new DegradedStore(primary, fallback);
-  }
-  const hosted = hostedCtx({ root, store });
-
-  let last: CheckResult = await store.check();
+  let hosted: HostedCtx;
+  let server: http.Server;
   let stopped = false;
-  const runCheck = () =>
-    store.check().then((r) => {
-      if (!stopped) last = r;
-      return r;
-    }, () => last);
-  const timer = setInterval(() => void runCheck(), config.checkEveryMs);
-  timer.unref();
-
-  const health = async (): Promise<Json> => {
-    const h = await store.health();
-    const mode = h.degraded ? 'degraded' : 'normal';
-    const sqlite = mode === 'degraded' && last.sqlite.ok ? { ok: false, error: h.reason ?? 'sqlite unavailable' } : last.sqlite;
-    const out: Json = {
-      ok: true,
-      mode,
-      sqlite: sqlite.ok ? { ok: true } : { ok: false, error: sqlite.error ?? 'sqlite unavailable' },
-      memnet: memnet ? { up: last.memnet?.up === true } : null,
-      head: h.head,
-    };
-    if (h.degraded) {
-      out.degraded = true;
-      out.as_of = h.degraded.as_of;
-    }
-    return out;
-  };
-
-  const handler = createHostedHandler({ root, store, hosted, maxBodyBytes: config.maxBodyBytes, health });
-  const server = http.createServer(handler);
   try {
+    if (config.memnet) memnet = memnetClient();
+    primary = SqliteStore.open(config.dbFile, memnet
+      ? {
+        // each commit reloads the parts it touched in MemNet; a failed reload leaves them pending for catchUp
+        onCommitted: async (c) => {
+          if (!mirror) return;
+          const failed: string[] = [];
+          for (const id of c.partIds) {
+            const r = await mirror.ensureLoaded(id);
+            if (!r.ok) failed.push(r.error);
+          }
+          if (failed.length) throw new Error(failed.join('; '));
+        },
+      }
+      : {});
+    await refuseUnseeded(config.dbFile, primary);
+    const fallback = new GitStore(path.resolve(config.snapshotDir));
+    if (memnet) {
+      const client = memnet.client;
+      mirror = new Mirror(primary, new MemnetMirrorTarget(client));
+      store = new DegradedStore(primary, fallback, { mirror, memnet: () => memnetHealth(client) });
+    } else {
+      store = new DegradedStore(primary, fallback);
+    }
+    const checked = store;
+    hosted = hostedCtx({ root, store });
+
+    let last: CheckResult = await store.check();
+    const runCheck = () =>
+      checked.check().then((r) => {
+        if (!stopped) last = r;
+        return r;
+      }, () => last);
+    timer = setInterval(() => void runCheck(), config.checkEveryMs);
+    timer.unref();
+
+    const withMemnet = memnet !== undefined;
+    const health = async (): Promise<Json> => {
+      const h = await checked.health();
+      const mode = h.degraded ? 'degraded' : 'normal';
+      const sqlite = mode === 'degraded' && last.sqlite.ok ? { ok: false, error: h.reason ?? 'sqlite unavailable' } : last.sqlite;
+      const out: Json = {
+        ok: true,
+        mode,
+        sqlite: sqlite.ok ? { ok: true } : { ok: false, error: sqlite.error ?? 'sqlite unavailable' },
+        memnet: withMemnet ? { up: last.memnet?.up === true } : null,
+        head: h.head,
+      };
+      if (h.degraded) {
+        out.degraded = true;
+        out.as_of = h.degraded.as_of;
+      }
+      return out;
+    };
+
+    const handler = createHostedHandler({ root, store, hosted, maxBodyBytes: config.maxBodyBytes, health });
+    const listening = http.createServer(handler);
+    server = listening;
     await new Promise<void>((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(config.port, config.bind, () => {
-        server.off('error', reject);
+      listening.once('error', reject);
+      listening.listen(config.port, config.bind, () => {
+        listening.off('error', reject);
         resolve();
       });
     });
   } catch (e) {
-    clearInterval(timer);
-    primary.close();
+    // setup failed before the service listened: release what was opened, then rethrow
+    if (timer) clearInterval(timer);
+    primary?.close();
     await memnet?.close().catch(() => undefined);
     throw e;
   }
+  const db = primary;
   const { port } = server.address() as AddressInfo;
   const host = config.bind.includes(':') ? `[${config.bind}]` : config.bind;
   const url = `http://${host}:${port}`;
@@ -294,7 +296,7 @@ export async function startHosted(config: HostedConfig): Promise<{ url: string; 
         server.closeAllConnections();
       });
       await store.check().catch(() => undefined); // let a check in flight settle before the database closes
-      primary.close();
+      db.close();
       await memnet?.close().catch(() => undefined);
     })();
     return closing;

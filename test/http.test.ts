@@ -19,6 +19,7 @@ import type { Json } from '../src/server/view.js';
 import { READ_TOOL_NAMES } from '../src/server/tools.js';
 import { HOSTED_WRITE_TOOL_NAMES } from '../src/service/hosted-tools.js';
 import { createHostedHandler, startHosted } from '../src/service/http.js';
+import { DegradedStore } from '../src/service/degraded.js';
 import { hostedCtx } from '../src/service/prepare.js';
 import { SqliteStore } from '../src/sqlite/store.js';
 import { keyIdFor, signerFor } from './fixtures/keys.js';
@@ -291,6 +292,15 @@ describe('hosted MCP over HTTP: startHosted', () => {
     cleanup.push(() => closeSpy.mockRestore());
     await expect(startHosted({ port: 0, bind: '127.0.0.1', dataDir: dir, dbFile: empty, snapshotDir, memnet: false, maxBodyBytes: LIMIT, checkEveryMs: 25 } as any))
       .rejects.toThrow(/no audit events.*rebuild\.ts --from-snapshot <dir> --db <file>/s);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the store it opened when setup fails before listen', async () => {
+    const checkSpy = vi.spyOn(DegradedStore.prototype, 'check').mockRejectedValueOnce(new Error('setup failed (fake)'));
+    const closeSpy = vi.spyOn(SqliteStore.prototype, 'close');
+    cleanup.push(() => { checkSpy.mockRestore(); closeSpy.mockRestore(); });
+    await expect(startHosted({ port: 0, bind: '127.0.0.1', dataDir: dir, dbFile, snapshotDir, memnet: false, maxBodyBytes: LIMIT, checkEveryMs: 25 } as any))
+      .rejects.toThrow('setup failed (fake)');
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 
