@@ -19,7 +19,11 @@ export interface MirrorCommit {
 }
 
 export interface SqliteStoreOptions {
-  /** Called after each commit (built in part 6b; ignored until then). */
+  /**
+   * Called after each commit, not awaited: the write's result never waits on it or fails for it. When it resolves the
+   * store's mirroredSeq moves to the head it was given; when it throws or rejects, health().detail.mirror_error says why
+   * and mirroredSeq stays, so pendingMirror still lists the parts.
+   */
   onCommitted?: (c: MirrorCommit) => void | Promise<void>;
 }
 
@@ -110,8 +114,6 @@ const fileErrors = (files: LoadedFile<unknown>[], kind: 'parts' | 'sources') =>
 /** FTS5 query for `q` as one phrase, so `EX1100-H` matches the tokens `ex1100 h` in order. */
 const ftsPhrase = (q: string) => `"${q.replace(/"/g, '""')}"`;
 
-const notBuilt = (): never => { throw new Error('not built (6b)'); };
-
 /**
  * The SQLite store (#18, design PR 55 section 3): the authority for part files, source files and the global audit log,
  * in one database. Every write is one `BEGIN IMMEDIATE` transaction: the global head check, the per-part rev check,
@@ -122,6 +124,7 @@ export class SqliteStore implements StorePort {
   readonly kind = 'sqlite';
   private writable = true;
   private readOnlyReason = 'the sqlite store is read-only';
+  private mirrorError: string | undefined;
 
   private constructor(private readonly db: DatabaseSync, readonly file: string, readonly opts: SqliteStoreOptions) {}
 
@@ -200,6 +203,7 @@ export class SqliteStore implements StorePort {
   async health(): Promise<StoreHealth> {
     const head = this.globalHead();
     const detail: Record<string, string | number | boolean> = { file: this.file, journal_mode: this.pragmas().journal_mode };
+    if (this.mirrorError !== undefined) detail.mirror_error = this.mirrorError;
     if (!this.writable) return { readable: true, writable: false, reason: this.readOnlyReason, head, detail };
     return { readable: true, writable: true, head, detail };
   }
@@ -282,6 +286,7 @@ export class SqliteStore implements StorePort {
       const errors = w.verify ? w.verify(this.snapshotNow()) : [];
       if (errors.length) return refuse(errors);
       this.db.exec('COMMIT');
+      this.committed({ partIds: [...touched.keys()], head });
       return { ok: true, head, events: w.events };
     } catch (e) {
       if (this.db.isTransaction) this.db.exec('ROLLBACK');
@@ -291,15 +296,76 @@ export class SqliteStore implements StorePort {
 
   // ---- mirror bookkeeping (part 6b) --------------------------------------------------------------------------------
 
-  async mirroredSeq(): Promise<number> { return notBuilt(); }
-  async setMirroredSeq(_seq: number): Promise<void> { notBuilt(); }
-  async pendingMirror(): Promise<string[]> { return notBuilt(); }
-  async mirrorOf(_partId: string): Promise<{ session_id: string; rev: number } | undefined> { return notBuilt(); }
-  async setMirror(_partId: string, _sessionId: string, _rev: number): Promise<void> { notBuilt(); }
-  async dropMirror(_partId: string): Promise<void> { notBuilt(); }
-  async hot(): Promise<string[]> { return notBuilt(); }
+  /** The last audit seq the mirror is known to hold; 0 before anything was mirrored. */
+  async mirroredSeq(): Promise<number> {
+    return this.mirroredSeqNow();
+  }
+
+  async setMirroredSeq(seq: number): Promise<void> {
+    if (!Number.isInteger(seq) || seq < 0) throw new Error(`setMirroredSeq: not a seq: ${seq}`);
+    this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+      .run('mirrored_seq', String(seq));
+  }
+
+  /** The distinct part ids touched by events above mirroredSeq, in the order of the first such event of each. */
+  async pendingMirror(): Promise<string[]> {
+    const rows = this.db.prepare(`SELECT part_id FROM events WHERE seq > ? AND part_id IS NOT NULL
+      GROUP BY part_id ORDER BY min(seq)`).all(this.mirroredSeqNow()) as { part_id: string }[];
+    return rows.map((r) => r.part_id);
+  }
+
+  /** The mirror session holding the part and the part rev it was loaded at; undefined when the part is not mirrored. */
+  async mirrorOf(partId: string): Promise<{ session_id: string; rev: number } | undefined> {
+    const row = this.db.prepare('SELECT session_id, rev FROM mirror WHERE part_id = ?').get(partId) as { session_id: string; rev: number } | undefined;
+    return row ? { session_id: row.session_id, rev: Number(row.rev) } : undefined;
+  }
+
+  async setMirror(partId: string, sessionId: string, rev: number): Promise<void> {
+    this.db.prepare(`INSERT INTO mirror (part_id, session_id, rev) VALUES (?, ?, ?)
+      ON CONFLICT (part_id) DO UPDATE SET session_id = excluded.session_id, rev = excluded.rev`).run(partId, sessionId, rev);
+  }
+
+  async dropMirror(partId: string): Promise<void> {
+    this.db.prepare('DELETE FROM mirror WHERE part_id = ?').run(partId);
+  }
+
+  /** The part ids that have a mirror row. */
+  async hot(): Promise<string[]> {
+    const rows = this.db.prepare('SELECT part_id FROM mirror ORDER BY part_id').all() as { part_id: string }[];
+    return rows.map((r) => r.part_id);
+  }
 
   // ---- internals ---------------------------------------------------------------------------------------------------
+
+  /**
+   * Hand a commit to onCommitted without awaiting it. A sync throw and a rejection are caught alike: mirror_error says
+   * why and mirroredSeq stays. On success mirroredSeq moves to the head (never back) and mirror_error clears.
+   */
+  private committed(c: MirrorCommit): void {
+    const hook = this.opts.onCommitted;
+    if (!hook) return;
+    Promise.resolve()
+      .then(() => hook(c))
+      .then(
+        () => {
+          if (c.head.last_seq > this.mirroredSeqNow()) this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+            .run('mirrored_seq', String(c.head.last_seq));
+          this.mirrorError = undefined;
+        },
+        (e: unknown) => {
+          this.mirrorError = `mirror after audit #${c.head.last_seq} failed: ${e instanceof Error ? e.message : String(e)}`;
+        },
+      )
+      .catch((e: unknown) => {
+        // the database may be closed by now; the write already returned ok
+        this.mirrorError = `mirror bookkeeping after audit #${c.head.last_seq} failed: ${e instanceof Error ? e.message : String(e)}`;
+      });
+  }
+
+  private mirroredSeqNow(): number {
+    const row = this.db.prepare("SELECT value FROM meta WHERE key = 'mirrored_seq'").get() as { value: string } | undefined;
+    return row ? Number(row.value) : 0;
+  }
 
   private globalHead(): StoreHead {
     const rows = this.db.prepare("SELECT key, value FROM meta WHERE key IN ('head_seq', 'head_hash')").all() as { key: string; value: string }[];
