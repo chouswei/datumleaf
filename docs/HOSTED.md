@@ -39,13 +39,15 @@ DATUMLEAF_PORT=0 \
 node dist/service/http.js
 ```
 
-It prints only its URL (port `0` picks a free port), for example `http://127.0.0.1:38643`. Stop it with Ctrl-C (SIGINT or SIGTERM). The tests seed SQLite with `SqliteStore.importData` directly; the rebuild CLI does the same import and then checks that the log chains and replays.
+It prints only its URL (port `0` picks a free port), for example `http://127.0.0.1:38643`. Stop it with Ctrl-C (SIGINT or SIGTERM): it stops accepting, lets requests in flight and queued writes finish (up to 10 seconds), then closes the stores.
+
+The service refuses to start (exit 1) when `DATUMLEAF_DB` does not exist or holds no audit events: an empty database would take writes from seq 1 and fork the chain. Seed it first with `npx tsx src/cli/rebuild.ts --from-snapshot <dir> --db <file>`, as above. A missing file is not created. (The tests seed SQLite with `SqliteStore.importData` directly; the rebuild CLI does the same import and then checks that the log chains and replays.)
 
 Settings (environment only; a bad value is reported by variable name and the process exits 2):
 
 | Variable | Required | Default | Meaning |
 |---|---|---|---|
-| `DATUMLEAF_DATA_DIR` | yes | | data root: `config/` and `vocab/` are read from here |
+| `DATUMLEAF_DATA_DIR` | yes | | data root: `config/` (except `memnet.json`) and `vocab/` are read from here |
 | `DATUMLEAF_DB` | yes | | SQLite file (the primary store) |
 | `DATUMLEAF_SNAPSHOT_DIR` | yes | | git checkout of the snapshot, the read-only fallback |
 | `DATUMLEAF_PORT` | no | `8787` | port, 0 to 65535 |
@@ -64,7 +66,7 @@ curl -s -X POST "$URL/mcp" -H 'content-type: application/json' \
 
 ## A throwaway MemNet
 
-`DATUMLEAF_MEMNET=1` reads `config/memnet.json`: the gateway host and port, and the name of the environment variable that holds the credential, `DATUMLEAF_MEMNET_CREDENTIAL`. Set that variable in your shell; the service never prints it, and this doc gives no value.
+`DATUMLEAF_MEMNET=1` reads `config/memnet.json` from the package root (the checkout or install the service runs from), not from `DATUMLEAF_DATA_DIR`. It holds the gateway host and port, and the name of the environment variable that holds the credential, `DATUMLEAF_MEMNET_CREDENTIAL`. Set that variable in your shell; the service never prints it, and this doc gives no value.
 
 Today MemNet cannot be switched on: `version_pin` in `config/memnet.json` is `UNSET`, and `loadMemnetConfig()` refuses the file until it is set, so the service exits at start. How to set the pin, and what of the gateway is still to confirm against MemNet, is in `docs/MEMNET-CLIENT.md`. The spike scripts in `docs/spike/` started a throwaway `memnet serve` on 127.0.0.1 with a private state dir; they were not written for this service. Leave MemNet off for local runs; a MemNet outage never makes the service degraded.
 
@@ -101,6 +103,7 @@ A rejected write has `ok: false`, `effect: "rejected"`, the messages in `validat
 
 - `chain_moved` (retryable): another write took the seq first. Nothing was written. The reply carries `prepared`, a freshly prepared event: sign its `signing_text` and submit its `prepare_id`.
 - `store_unavailable` (retryable): SQLite is down and the service is degraded. Nothing was written or queued, and the prepare stays usable until it expires; try again later.
+- `internal` (not retryable): an unexpected failure in the service. The reply says only `internal error`; the detail goes to the service's stderr, never to the client.
 - Others: `invalid_request`, `unknown_key`, `key_revoked`, `service_key`, `wrong_key`, `bad_signature` (the prepare stays usable), `prepare_unknown` (never issued, long expired, or the service restarted: prepares live in memory), `prepare_expired` (retryable: prepare again), `prepare_reused`, `store_not_writable` (retryable), `rejected`.
 
 The same `idempotency_key` from the same operator returns the original result and writes no second event.
@@ -111,7 +114,7 @@ A timer probes SQLite every `DATUMLEAF_CHECK_EVERY_MS`. If SQLite fails, the ser
 
 - Reads are answered from the snapshot checkout, and each answer carries `degraded: true` and `as_of` (the last seq of that snapshot).
 - Every write is refused with `store_unavailable`, `retryable: true`.
-- `/healthz` says so. Its fields: `ok`, `mode` (`normal` or `degraded`), `sqlite` (`{ ok: true }` or `{ ok: false, error }`), `memnet` (`null` when MemNet is off, else `{ up }`), `head` (`last_seq`, `last_hash`), and, only when degraded, `degraded: true` and `as_of`.
+- `/healthz` says so. Its fields: `ok`, `mode` (`normal` or `degraded`), `sqlite` (`{ ok: true }` or `{ ok: false, error: "sqlite_unavailable" }`, a fixed reason: the SQLite error text is never shown), `memnet` (`null` when MemNet is off, else `{ up }`), `head` (`last_seq`, `last_hash`), and, only when degraded, `degraded: true` and `as_of`.
 
 ```json
 {"ok":true,"mode":"normal","sqlite":{"ok":true},"memnet":null,"head":{"last_seq":288,"last_hash":"26c5..."}}
@@ -128,6 +131,10 @@ If the health report itself fails, `/healthz` answers 503 with `{ "ok": false, "
 | `GET`, `DELETE` (any method but `POST`) on `/mcp` | 405 | JSON-RPC error, code -32000, header `allow: POST` |
 | A method other than `GET` or `HEAD` on `/healthz` | 405 | `{ "ok": false, "error": "method_not_allowed" }` |
 | Body that is not JSON | 400 | JSON-RPC error -32700 |
+| `accept` without both `application/json` and `text/event-stream` (from the MCP SDK) | 406 | JSON-RPC error -32000 |
+| `content-type` other than `application/json` (from the MCP SDK) | 415 | JSON-RPC error -32000 |
+| `/healthz` when the health report itself fails | 503 | `{ "ok": false, "error": "health_unavailable" }` |
+| Internal error | 500 | JSON-RPC error -32603, message `Internal error` only (no detail) |
 
 ## Out of scope here
 
