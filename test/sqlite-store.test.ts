@@ -16,7 +16,7 @@ import { submit, type SubmitResult } from '../src/service/submit.js';
 import { SqliteStore, type MirrorCommit } from '../src/sqlite/store.js';
 import { edit, principal, record, stripState } from './fixtures/factory.js';
 import { keyIdFor, signerFor } from './fixtures/keys.js';
-import { REC0, ids, makeStore, type Who } from './fixtures/store.js';
+import { REC0, REC1100, ids, makeStore, type Who } from './fixtures/store.js';
 
 const T0 = Date.parse('2030-01-01T09:00:00.000Z'); // later than the fixture's events
 const FIXTURE_HEAD = 3; // the fixture holds 3 audit events (test/fixtures/store.ts)
@@ -92,14 +92,19 @@ async function observed(store: SqliteStore) {
 const bobP = principal('bob', 'gpt');
 const meta = { tool: 'sqlite-test', summary: 'sqlite store test write', operator_id: 'bob', run_id: 'run-bob' };
 
-/** An edit of REC0 to version 2, planned on the current head (store level, no service). */
-async function editRec0(store: SqliteStore, note = 'edited by the sqlite suite'): Promise<StoreWrite> {
-  const file = (await store.readPart('ex.ex1000'))!;
-  const part: LoadedFile<PartFile> = { file: file.file, data: { ...file.data, records: [{ ...REC0, version: 2, notes: [note] }] } };
+/** An edit of `rec` (the only record of `partId`) to version 2, planned on the current head (store level, no service). */
+async function editRecord(store: SqliteStore, partId: string, rec: typeof REC0, note: string): Promise<StoreWrite> {
+  const file = (await store.readPart(partId))!;
+  const part: LoadedFile<PartFile> = { file: file.file, data: { ...file.data, records: [{ ...rec, version: 2, notes: [note] }] } };
   const last: HistoryEvent | undefined = (await store.readEvents()).at(-1);
-  const body: EventBody = { ...edit(bobP, REC0, 1), ts: new Date(T0).toISOString() };
+  const body: EventBody = { ...edit(bobP, rec, 1), ts: new Date(T0).toISOString() };
   return { events: [nextEvent(last, body, signerFor('bob'))], parts: [part], expected: await store.head(), meta };
 }
+
+/** An edit of REC0 to version 2, planned on the current head (store level, no service). */
+const editRec0 = (store: SqliteStore, note = 'edited by the sqlite suite') => editRecord(store, 'ex.ex1000', REC0, note);
+/** An edit of REC1100 (part ex.ex1100) to version 2, planned on the current head. */
+const editRec1100 = (store: SqliteStore, note = 'edited by the sqlite suite') => editRecord(store, 'ex.ex1100', REC1100, note);
 
 /** A write that adds a new part ex.ex3000 (a catalogue change) and edits REC0. */
 async function withNewPart(store: SqliteStore): Promise<StoreWrite> {
@@ -258,6 +263,61 @@ describe('SqliteStore: the mirror hook after commit', () => {
     if (!r.ok) return;
     await vi.waitFor(async () => expect(await s.mirroredSeq()).toBe(r.head.last_seq));
     expect(commits).toEqual([{ partIds: ['ex.ex1000'], head: r.head }]);
+    expect(await s.pendingMirror()).toEqual([]);
+    expect((await s.health()).detail.mirror_error).toBeUndefined();
+  });
+
+  /** A hook that rejects on its first call only and counts its calls. */
+  const failFirst = () => {
+    let calls = 0;
+    return { calls: () => calls, hook: async () => { if (++calls === 1) throw new Error('mirror down on call 1 (fake)'); } };
+  };
+
+  /** Write A (ex.ex1000) with the hook failing, then B (ex.ex1100) with it succeeding; wait for both to be booked. */
+  async function failThenSucceed(): Promise<void> {
+    const a = await s.append(await editRec0(s));
+    expect(a.ok).toBe(true);
+    await vi.waitFor(async () => expect(String((await s.health()).detail.mirror_error ?? '')).toMatch(/mirror down on call 1/));
+    expect(await s.pendingMirror()).toEqual(['ex.ex1000']);
+    const b = await s.append(await editRec1100(s));
+    expect(b.ok).toBe(true);
+    // B's success is booked once B leaves pendingMirror
+    await vi.waitFor(async () => expect(await s.pendingMirror()).not.toContain('ex.ex1100'));
+  }
+
+  it('a later successful mirror of part B does not hide the failed mirror of part A', async () => {
+    const f = failFirst();
+    useStore(await openStore({ onCommitted: f.hook }));
+    await s.setMirroredSeq(FIXTURE_HEAD);
+    await failThenSucceed();
+    expect(f.calls()).toBe(2);
+    expect(await s.pendingMirror()).toEqual(['ex.ex1000']);
+    const why = String((await s.health()).detail.mirror_error ?? '');
+    expect(why).toMatch(/mirror down on call 1/);
+    expect(why).toMatch(/ex\.ex1000/);
+    expect(await s.mirrorOf('ex.ex1000')).toBeUndefined();
+
+    // A leaves pendingMirror only once setMirror records it at its current rev or later
+    const revA = (await s.partRev('ex.ex1000'))!;
+    expect(revA).toBe(2);
+    await s.setMirror('ex.ex1000', 'session-a (fake)', revA - 1);
+    expect(await s.pendingMirror()).toEqual(['ex.ex1000']);
+    expect(String((await s.health()).detail.mirror_error ?? '')).toMatch(/ex\.ex1000/);
+    await s.setMirror('ex.ex1000', 'session-a (fake)', revA);
+    expect(await s.pendingMirror()).toEqual([]);
+    expect((await s.health()).detail.mirror_error).toBeUndefined();
+  });
+
+  it('a failed mirror of part A is still pending after a later success and a restart', async () => {
+    const f = failFirst();
+    useStore(await openStore({ onCommitted: f.hook }));
+    await s.setMirroredSeq(FIXTURE_HEAD);
+    await failThenSucceed();
+    s.close();
+    useStore(SqliteStore.open(dbFile));
+    expect(await s.pendingMirror()).toEqual(['ex.ex1000']);
+    expect(String((await s.health()).detail.mirror_error ?? '')).toMatch(/ex\.ex1000/);
+    await s.setMirror('ex.ex1000', 'session-a (fake)', (await s.partRev('ex.ex1000'))!);
     expect(await s.pendingMirror()).toEqual([]);
     expect((await s.health()).detail.mirror_error).toBeUndefined();
   });
