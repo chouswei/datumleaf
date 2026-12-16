@@ -77,6 +77,28 @@ async function connect(base: string) {
   return { client, call };
 }
 
+/** A raw POST /mcp: the request's own headers, and the body written in chunks (none: the body never comes). */
+function rawPost(base: string, headers: Record<string, string>, chunks: Buffer[] | undefined, timeoutMs = 3000): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const u = new URL('/mcp', base);
+    const req = http.request({ host: u.hostname, port: u.port, path: u.pathname, method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers } });
+    const timer = setTimeout(() => { req.destroy(); reject(new Error(`no answer within ${timeoutMs} ms`)); }, timeoutMs);
+    req.on('response', (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => { clearTimeout(timer); req.destroy(); resolve({ status: res.statusCode ?? 0, body }); });
+    });
+    req.on('error', () => undefined); // the server may close the socket while chunks are still being written
+    if (chunks === undefined) {
+      req.flushHeaders();
+      return;
+    }
+    for (const c of chunks) req.write(c);
+    req.end();
+  });
+}
+
 /**
  * prepare_write arguments. ASSUMPTION (the fact row says only "HostedWriteRequest fields, zod-validated"): the request's
  * own fields (tool, key_id and the common write fields) sit at the top level and the tool's own arguments, which the
@@ -190,6 +212,51 @@ describe('hosted MCP over HTTP: createHostedHandler', () => {
     expect(await res.json()).toEqual({ ok: false, error: 'request_too_large', retryable: false });
   });
 
+  it('answers an oversized chunked body with no content-length with 413 request_too_large', async () => {
+    const { base } = await serveHandler();
+    const prefix = Buffer.from('{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"pad":"');
+    const chunks = [prefix, ...Array.from({ length: 4 }, () => Buffer.from('x'.repeat(LIMIT / 2))), Buffer.from('"}}')];
+    const res = await rawPost(base, { 'transfer-encoding': 'chunked' }, chunks);
+    expect(res.status).toBe(413);
+    expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'request_too_large', retryable: false });
+  });
+
+  it('answers a declared content-length over the limit with 413 before reading the body', async () => {
+    const { base } = await serveHandler();
+    const res = await rawPost(base, { 'content-length': String(LIMIT + 1) }, undefined); // the body never comes
+    expect(res.status).toBe(413);
+    expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'request_too_large', retryable: false });
+  });
+
+  it('answers /healthz with 503 health_unavailable when the health callback throws, with no detail', async () => {
+    const { base } = await serveHandler({ health: async () => { throw new Error("SQLITE_IOERR: disk I/O error at '/srv/secret/datumleaf.db'"); } });
+    const res = await fetch(`${base}/healthz`);
+    expect(res.status).toBe(503);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ ok: false, error: 'health_unavailable' });
+    expect(text).not.toContain('/srv/secret');
+  });
+
+  it('answers an internal error with a bare JSON-RPC 500: no stack trace, no file path, no message', async () => {
+    const store = new GitStore(dir);
+    const secret = '/srv/secret/datumleaf/config';
+    const handler = createHostedHandler({
+      get root(): string { throw new Error(`ENOENT: no such file or directory, open '${secret}'`); },
+      store, hosted: hostedCtx({ root: dir, store }), maxBodyBytes: LIMIT, health: async () => ({ ok: true }),
+    });
+    const srv = http.createServer(handler);
+    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    cleanup.push(() => new Promise<void>((resolve) => { srv.closeAllConnections(); srv.close(() => resolve()); }));
+    const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    const res = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: null });
+    expect(text).not.toContain(secret);
+    expect(text).not.toContain('ENOENT');
+    expect(text).not.toMatch(/\bat .*\.(ts|js):\d+/);
+  });
+
   it('answers an unknown path with 404 not_found', async () => {
     const { base } = await serveHandler();
     for (const [method, p] of [['GET', '/nope'], ['POST', '/mcp/extra'], ['GET', '/']] as const) {
@@ -292,6 +359,26 @@ describe('hosted MCP over HTTP: startHosted', () => {
 
     fault.restore();
     await vi.waitFor(async () => expect((await healthz(h.url)).body.mode).toBe('normal'), { timeout: 3000, interval: 25 });
+  });
+
+  it('refuses a write over HTTP while SQLite is failing with store_unavailable, retryable', async () => {
+    const h = await start();
+    const { call } = await connect(h.url);
+    const before = await call('prepare_write', prepareArgs('dispute', disputeRec0));
+    expect(before, JSON.stringify(before)).toMatchObject({ ok: true, effect: 'prepared' });
+
+    refuseMetaWrites();
+    await vi.waitFor(async () => expect((await healthz(h.url)).body.mode).toBe('degraded'), { timeout: 3000, interval: 25 });
+    const p = await call('prepare_write', { ...prepareArgs('dispute', disputeRec0), idempotency_key: 'outage-prepare' });
+    expect(p, JSON.stringify(p)).toMatchObject({ ok: false, error: 'store_unavailable', retryable: true });
+    const s = await call('submit_write', { prepare_id: before.prepare_id, key_id: before.key_id, signature: signerFor('bob').sign(before.signing_text) });
+    expect(s, JSON.stringify(s)).toMatchObject({ ok: false, error: 'store_unavailable', retryable: true });
+    const check = new DatabaseSync(dbFile, { readOnly: true });
+    try {
+      expect((check.prepare('SELECT count(*) AS n FROM events').get() as { n: number }).n).toBe(FIXTURE_HEAD);
+    } finally {
+      check.close();
+    }
   });
 
   it('refuses to start on a db file that does not exist, naming the seed command, and creates no file', async () => {
