@@ -2,7 +2,7 @@ import {
   classifyHost, compareReading, conditionsHash, credentialOf, currentVersion, evaluateVerify, isMaintainer, isTrusted, loadRegistry, loadSignerFile, openItems, RESOLUTION_KINDS, stateView, validateCitation,
   type AgentAttestation, type ResolutionKind, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Signer, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
 } from '../core/index.js';
-import { applyPlan, reject, replayOf, serial, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
+import { applyPlan, reject, replayOf, serial, storeUnavailable, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
 import { ToolError, type Json, type View, loadView } from './view.js';
 
 const STATS: Statistic[] = ['min', 'typ', 'max'];
@@ -65,6 +65,8 @@ export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build
     const { who, signer } = id;
     if (!a.dry_run) {
       const h = await ctx.store.health();
+      // #20: a store answering reads from its fallback refuses writes as store_unavailable; the caller may retry later
+      if (h.degraded) return storeUnavailable([h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from its fallback`]);
       if (!h.writable) return reject([h.reason ?? `the ${ctx.store.kind} store is not writable`]);
     }
     const view = await loadView(ctx);
@@ -139,7 +141,7 @@ export interface AddSourceIn extends WriteCommon {
   access_declaration: { public_manufacturer_url: boolean; no_login: boolean; no_nda: boolean };
 }
 
-export const addSource = (ctx: Ctx, a: AddSourceIn) => write(ctx, 'add_source', a, (v, who) => {
+export const addSourceBuild = (a: AddSourceIn) => (v: View, who: Principal): Built => {
   const errs: string[] = [];
   const warnings: string[] = [];
   const ad = a.access_declaration;
@@ -185,7 +187,8 @@ export const addSource = (ctx: Ctx, a: AddSourceIn) => write(ctx, 'add_source', 
     sources, summary: `add source ${id}`, warnings,
     extra: { source_id: id, attestation_count: 1, hash_consensus: false, status: 'created', ...(flagged.length ? { flagged_possibly_superseded: flagged } : {}) },
   } as Plan;
-});
+};
+export const addSource = (ctx: Ctx, a: AddSourceIn) => write(ctx, 'add_source', a, addSourceBuild(a));
 
 // ---------- add_part ----------
 
@@ -196,7 +199,7 @@ export interface AddPartIn extends WriteCommon {
   orderables: { mpn: string; grade: string | null; variant?: string; citation: Citation }[];
 }
 
-export const addPart = (ctx: Ctx, a: AddPartIn) => write(ctx, 'add_part', a, (v) => {
+export const addPartBuild = (a: AddPartIn) => (v: View, _who: Principal): Built => {
   const mslug = a.manufacturer_slug ?? v.store.parts.find((p) => p.data.part.manufacturer === a.manufacturer)?.data.part.manufacturer_slug ?? slugify(a.manufacturer);
   const fslug = a.family_slug ?? slugify(a.family);
   const id = `${mslug}.${fslug}`;
@@ -236,7 +239,8 @@ export const addPart = (ctx: Ctx, a: AddPartIn) => write(ctx, 'add_part', a, (v)
     parts: new Map([[existing?.file ?? file, base]]), summary: `${existing ? 'extend' : 'add'} part ${id}`, extra,
     warnings: candidates.length ? [`possible duplicates: ${candidates.join(', ')}`] : [],
   } as Plan;
-});
+};
+export const addPart = (ctx: Ctx, a: AddPartIn) => write(ctx, 'add_part', a, addPartBuild(a));
 
 // ---------- edit_spec ----------
 
@@ -286,7 +290,7 @@ function bigChange(old: SpecRecord, nw: SpecRecord): string[] {
   return out;
 }
 
-export const editSpec = (ctx: Ctx, a: EditSpecIn) => write(ctx, 'edit_spec', a, (v, who) => {
+export const editSpecBuild = (a: EditSpecIn) => (v: View, who: Principal): Built => {
   const warnings: string[] = [];
   let specId = a.spec_id;
   let partId = specId?.split('/')[0];
@@ -333,7 +337,8 @@ export const editSpec = (ctx: Ctx, a: EditSpecIn) => write(ctx, 'edit_spec', a, 
     events: [{ type: existing ? 'edit' : 'create', payload: { spec_id: specId, ...(existing ? { base_version: a.base_version } : {}), record: stored, ...(a.rationale ? { rationale: a.rationale } : {}) } }],
     parts: file, specId, diff: diffRecords(existing, rec), warnings, summary: `${existing ? 'edit' : 'create'} ${specId} v${rec.version}`, extra: { spec_id: specId },
   } as Plan;
-});
+};
+export const editSpec = (ctx: Ctx, a: EditSpecIn) => write(ctx, 'edit_spec', a, editSpecBuild(a));
 
 // ---------- check_record ----------
 
@@ -358,7 +363,7 @@ export function independenceOf(reasons: string[]) {
   return { counted: reasons.length === 0, rules: RULES.map(([rule, bad]) => ({ rule, passed: !reasons.includes(bad) })), failed: reasons };
 }
 
-export const checkRecord = (ctx: Ctx, a: CheckRecordIn) => write(ctx, 'check_record', a, (v, who) => {
+export const checkRecordBuild = (a: CheckRecordIn) => (v: View, who: Principal): Built => {
   const list = v.R.versions.get(a.spec_id);
   const ver = list?.[a.record_version - 1];
   if (!ver) return { reject: [`unknown version ${a.spec_id} v${a.record_version}`] };
@@ -385,7 +390,8 @@ export const checkRecord = (ctx: Ctx, a: CheckRecordIn) => write(ctx, 'check_rec
     diff: { differences_from_stored_reading: differences },
     extra: { spec_id: a.spec_id },
   } as Plan;
-});
+};
+export const checkRecord = (ctx: Ctx, a: CheckRecordIn) => write(ctx, 'check_record', a, checkRecordBuild(a));
 
 // ---------- verify_record ----------
 
@@ -395,7 +401,7 @@ export function qualifying(ver: VersionInfo) {
   return ver.checks.filter((c) => c.counted && c.verdict === 'match').map((c) => ({ audit_id: c.seq, operator_id: c.principal.operator_id, model_family: c.principal.agent_attestation?.model_family ?? null }));
 }
 
-export const verifyRecord = (ctx: Ctx, a: VerifyRecordIn) => write(ctx, 'verify_record', a, (v, who) => {
+export const verifyRecordBuild = (a: VerifyRecordIn) => (v: View, who: Principal): Built => {
   const cur = currentVersion(v.R, a.spec_id);
   if (!cur) return { reject: [`unknown spec_id ${a.spec_id}`] };
   if (cur.version !== a.record_version) return { reject: [`record_version ${a.record_version} is not current (current ${cur.version})`], extra: { current_version: cur.version } };
@@ -404,7 +410,8 @@ export const verifyRecord = (ctx: Ctx, a: VerifyRecordIn) => write(ctx, 'verify_
   if (cur.base === 'verified') return { events: [], specId: a.spec_id, summary: '', extra: { ...extra, status: 'already_verified' } } as Plan;
   if (!ev.ok) return { reject: [`verification conditions are unmet: ${ev.unmet.join('; ')}`], extra };
   return { events: [{ type: 'verify', payload: { spec_id: a.spec_id, record_version: a.record_version, ...(a.justification ? { justification: a.justification } : {}) } }], specId: a.spec_id, summary: `verify ${a.spec_id} v${a.record_version} (path ${ev.path})`, extra } as Plan;
-});
+};
+export const verifyRecord = (ctx: Ctx, a: VerifyRecordIn) => write(ctx, 'verify_record', a, verifyRecordBuild(a));
 
 // ---------- dispute ----------
 
@@ -415,7 +422,7 @@ export interface DisputeIn extends WriteCommon {
   evidence?: Citation & { proposed_value?: QuantityIn };
 }
 
-export const dispute = (ctx: Ctx, a: DisputeIn) => write(ctx, 'dispute', a, (v, who) => {
+export const disputeBuild = (a: DisputeIn) => (v: View, who: Principal): Built => {
   const t = a.target;
   const n = [t.spec_id, t.part_id, t.source_id].filter(Boolean).length;
   if (n !== 1) return { reject: ['target must name exactly one of spec_id, part_id, source_id'] };
@@ -444,13 +451,14 @@ export const dispute = (ctx: Ctx, a: DisputeIn) => write(ctx, 'dispute', a, (v, 
   const { proposed_value, ...evidence } = a.evidence ?? ({} as any);
   const payload = { target: t, reason: a.reason, ...(a.evidence ? { evidence } : {}), ...(proposed_value ? { proposed_value } : {}) };
   return { events: [{ type: 'dispute', payload }], specId, summary: `dispute ${t.spec_id ?? t.part_id ?? t.source_id} (${a.reason})`, extra: { dispute_id: v.store.events.length + 1, banner_applied: !!specId } } as Plan;
-});
+};
+export const dispute = (ctx: Ctx, a: DisputeIn) => write(ctx, 'dispute', a, disputeBuild(a));
 
 // ---------- revert_edit ----------
 
 export interface RevertIn extends WriteCommon { spec_id: string; record_version: number; reason: string; dispute_id?: number }
 
-export const revertEdit = (ctx: Ctx, a: RevertIn) => write(ctx, 'revert_edit', a, (v, who) => {
+export const revertEditBuild = (a: RevertIn) => (v: View, who: Principal): Built => {
   const list = v.R.versions.get(a.spec_id);
   const cur = list?.[list.length - 1];
   const target = list?.[a.record_version - 1];
@@ -470,7 +478,8 @@ export const revertEdit = (ctx: Ctx, a: RevertIn) => write(ctx, 'revert_edit', a
     events: [{ type: 'revert', payload: { spec_id: a.spec_id, restore_version: a.record_version, reason: a.reason, ...(a.dispute_id ? { dispute_id: a.dispute_id } : {}), record: restored } }],
     parts: file, specId: a.spec_id, diff: diffRecords(old, rec), summary: `revert ${a.spec_id} to v${a.record_version} as v${rec.version}`, extra: { spec_id: a.spec_id, restored_from: a.record_version },
   } as Plan;
-});
+};
+export const revertEdit = (ctx: Ctx, a: RevertIn) => write(ctx, 'revert_edit', a, revertEditBuild(a));
 
 // ---------- resolve_dispute ----------
 
@@ -478,7 +487,7 @@ export { RESOLUTION_KINDS };
 export interface ResolveIn extends WriteCommon { spec_id: string; ref: number; resolution: ResolutionKind; reason: string }
 
 /** Maintainer only: appends a `resolve` event that closes one open dissenting check or dispute. It never edits the record or its evidence state. */
-export const resolveDispute = (ctx: Ctx, a: ResolveIn) => write(ctx, 'resolve_dispute', a, (v, who) => {
+export const resolveDisputeBuild = (a: ResolveIn) => (v: View, who: Principal): Built => {
   const fail = (code: string, msg: string, extra: Json = {}) => ({ reject: [msg], extra: { error_code: code, ...extra } });
   if (!isMaintainer(v.store.trust, who.operator_id)) return fail('not_maintainer', `operator ${who.operator_id} is not a maintainer; only operators listed in maintainers[] of config/trust.json may resolve a dissent or dispute`);
   const reason = (a.reason ?? '').trim();
@@ -500,4 +509,17 @@ export const resolveDispute = (ctx: Ctx, a: ResolveIn) => write(ctx, 'resolve_di
     specId: a.spec_id, summary: `resolve #${a.ref} on ${a.spec_id} (${a.resolution})`,
     extra: { spec_id: a.spec_id, resolved_ref: a.ref, resolution: a.resolution, state_before: stateView(cur).state, overlay_lifted: remaining.length === 0, remaining_open: remaining },
   } as Plan;
-});
+};
+export const resolveDispute = (ctx: Ctx, a: ResolveIn) => write(ctx, 'resolve_dispute', a, resolveDisputeBuild(a));
+
+/** Each local write tool's plan builder by tool name; the hosted prepare step (src/service/hosted-tools.ts) runs the same builds. */
+export const WRITE_BUILDERS = {
+  add_source: addSourceBuild,
+  add_part: addPartBuild,
+  edit_spec: editSpecBuild,
+  check_record: checkRecordBuild,
+  verify_record: verifyRecordBuild,
+  dispute: disputeBuild,
+  revert_edit: revertEditBuild,
+  resolve_dispute: resolveDisputeBuild,
+};

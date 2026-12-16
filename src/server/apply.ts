@@ -83,6 +83,14 @@ export function reject(errors: string[], extra: Json = {}, warnings: string[] = 
   return { ok: false, record_version: null, effect: 'rejected', state_after: null, disputed: null, validation: { errors, warnings }, diff: null, audit_id: null, ...extra };
 }
 
+/** A write refused because the store is answering from its fallback or its primary failed (#20): retryable, nothing written. */
+export type StoreUnavailable = Envelope & { error_code: 'store_unavailable'; retryable: true };
+
+/** The one shape of a store_unavailable refusal, local and hosted: `error_code` (never `error`) and `retryable: true`. */
+export function storeUnavailable(errors: string[], extra: Json = {}, warnings: string[] = []): StoreUnavailable {
+  return { ...reject(errors, extra, warnings), error_code: 'store_unavailable', retryable: true };
+}
+
 function stateFor(view: View, specId: string | undefined): { record_version: number | null; state_after: State | null; disputed: boolean | null } {
   const cur = specId ? currentVersion(view.R, specId) : undefined;
   if (!cur) return { record_version: null, state_after: null, disputed: null };
@@ -189,7 +197,11 @@ export async function applyPlan(ctx: Ctx, view: View, plan: Plan, o: { principal
 
   // 3. the store appends the events and puts the files, re-runs the core validation on what it stored, then makes it final
   const res = await commitStaged(ctx.store, view, staged, { tool: o.tool, summary: plan.summary, operator_id: o.principal.operator_id, run_id: o.principal.run_id });
-  if (!res.ok) return reject(res.errors, plan.extra, warnings);
+  if (!res.ok) {
+    // #20: the store's primary failed after the health gate passed; nothing was written and the caller may retry
+    if (res.code === 'store_unavailable') return storeUnavailable(res.errors, plan.extra, warnings);
+    return reject(res.errors, plan.extra, warnings);
+  }
   const env = { ok: true, effect: 'applied', validation: { errors: [], warnings }, audit_id: res.events[0]?.seq ?? null, ...outcome, ...(res.commit ? { commit: res.commit } : {}) } as Envelope;
   ctx.cache.set(`${o.principal.operator_id}|${o.idempotencyKey}`, env);
   return env;
