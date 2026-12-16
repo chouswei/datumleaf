@@ -5,7 +5,7 @@
 // Every server listens on 127.0.0.1 port 0 and is closed after each test; the data repo, the snapshot copy and the
 // SQLite file are temp dirs, removed after each test. No network beyond loopback, no MemNet (memnet off). Fake data and
 // the deterministic test keys (test/fixtures/keys.ts) only.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';
@@ -275,6 +275,23 @@ describe('hosted MCP over HTTP: startHosted', () => {
 
     fault.restore();
     await vi.waitFor(async () => expect((await healthz(h.url)).body.mode).toBe('normal'), { timeout: 3000, interval: 25 });
+  });
+
+  it('refuses to start on a db file that does not exist, naming the seed command, and creates no file', async () => {
+    const missing = path.join(tmp, 'missing.db');
+    await expect(startHosted({ port: 0, bind: '127.0.0.1', dataDir: dir, dbFile: missing, snapshotDir, memnet: false, maxBodyBytes: LIMIT, checkEveryMs: 25 } as any))
+      .rejects.toThrow(/rebuild\.ts --from-snapshot <dir> --db <file>/);
+    expect(existsSync(missing)).toBe(false);
+  });
+
+  it('refuses to start on a db that holds no audit events, and closes the store it opened', async () => {
+    const empty = path.join(tmp, 'empty.db');
+    SqliteStore.open(empty).close();
+    const closeSpy = vi.spyOn(SqliteStore.prototype, 'close');
+    cleanup.push(() => closeSpy.mockRestore());
+    await expect(startHosted({ port: 0, bind: '127.0.0.1', dataDir: dir, dbFile: empty, snapshotDir, memnet: false, maxBodyBytes: LIMIT, checkEveryMs: 25 } as any))
+      .rejects.toThrow(/no audit events.*rebuild\.ts --from-snapshot <dir> --db <file>/s);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 
   it('close() stops the listener', async () => {

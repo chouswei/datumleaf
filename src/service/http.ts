@@ -4,7 +4,7 @@
 // primary, a GitStore on the snapshot checkout as the read-only fallback, both under a DegradedStore that a timer checks;
 // with MemNet on, a Mirror to MemNet that each commit reloads and that catches up when MemNet comes back. No credential
 // is read here except through the MemNet config's own environment variable, and none is stored or printed.
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -182,9 +182,24 @@ function memnetClient(): { client: MemnetClient; close(): Promise<void> } {
   return { client, close: () => transport.close() };
 }
 
+const SEED_COMMAND = 'npx tsx src/cli/rebuild.ts --from-snapshot <dir> --db <file>';
+
+/**
+ * Refuse a database that was never seeded: SQLite would create an empty one and the service would take writes from seq 1,
+ * forking the chain. The file must exist (checked before opening, so nothing is created) and hold audit events.
+ */
+function missingDbError(dbFile: string): Error {
+  return new Error(`the SQLite database ${dbFile} does not exist; seed it first with ${SEED_COMMAND}`);
+}
+async function refuseUnseeded(dbFile: string, primary: SqliteStore): Promise<void> {
+  const head = await primary.head();
+  if (head.last_seq === 0) throw new Error(`the SQLite database ${dbFile} holds no audit events; seed it first with ${SEED_COMMAND}`);
+}
+
 /** Start the hosted service on config.bind:config.port; url carries the real port (port 0 picks a free one). */
 export async function startHosted(config: HostedConfig): Promise<{ url: string; close(): Promise<void> }> {
   const root = path.resolve(config.dataDir);
+  if (config.dbFile !== ':memory:' && !existsSync(config.dbFile)) throw missingDbError(config.dbFile);
   let mirror: Mirror | undefined;
   let memnet: { client: MemnetClient; close(): Promise<void> } | undefined;
   if (config.memnet) memnet = memnetClient();
@@ -203,6 +218,13 @@ export async function startHosted(config: HostedConfig): Promise<{ url: string; 
       },
     }
     : {});
+  try {
+    await refuseUnseeded(config.dbFile, primary);
+  } catch (e) {
+    primary.close();
+    await memnet?.close().catch(() => undefined);
+    throw e;
+  }
   const fallback = new GitStore(path.resolve(config.snapshotDir));
   let store: DegradedStore;
   if (memnet) {
