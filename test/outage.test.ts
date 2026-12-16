@@ -427,7 +427,8 @@ describe('SQLite unavailable (database closed)', () => {
     expect(srv.writeTools.sort()).toEqual(Object.keys(args).sort());
     for (const name of srv.writeTools) {
       const r = await srv.call(name, args[name]);
-      expect(r, name).toMatchObject({ ok: false, effect: 'rejected', error: 'store_unavailable', retryable: true });
+      expect(r, name).toMatchObject({ ok: false, effect: 'rejected', error_code: 'store_unavailable', retryable: true });
+      expect(r, name).not.toHaveProperty('error');
       expect(r.validation.errors.join(), name).toMatch(/store_unavailable/);
     }
     const after = await heads();
@@ -445,10 +446,12 @@ describe('SQLite unavailable (database closed)', () => {
     await failSqlite();
 
     const p2 = await prepare(ctx, hostedRequest(REC1100.spec_id));
-    expect(p2).toMatchObject({ ok: false, error: 'store_unavailable', retryable: true });
+    expect(p2).toMatchObject({ ok: false, error_code: 'store_unavailable', retryable: true });
+    expect(p2).not.toHaveProperty('error');
     expect(p2.validation.errors.join()).toMatch(/store_unavailable/);
     const s = await signAndSubmit(ctx, p as PreparedResult);
-    expect(s).toMatchObject({ ok: false, error: 'store_unavailable', retryable: true });
+    expect(s).toMatchObject({ ok: false, error_code: 'store_unavailable', retryable: true });
+    expect(s).not.toHaveProperty('error');
     expect(s.validation.errors.join()).toMatch(/store_unavailable/);
 
     const after = await heads();
@@ -487,9 +490,13 @@ describe('SQLite unavailable, then back (writes to the database refused, then al
     expect(down).toMatchObject({ mode: 'degraded', sqlite: { ok: false } });
     expect(down.sqlite.error).toMatch(/disk unavailable \(fake outage\)/);
     expect(await srv.call('get_specs', READ_ARGS.get_specs)).toEqual({ ...(await fallbackView.call('get_specs', READ_ARGS.get_specs)), degraded: true, as_of: FIXTURE_HEAD });
-    expect(await srv.call('add_source', newSource())).toMatchObject({ ok: false, error: 'store_unavailable', retryable: true });
+    const local = await srv.call('add_source', newSource());
+    expect(local).toMatchObject({ ok: false, error_code: 'store_unavailable', retryable: true });
+    expect(local).not.toHaveProperty('error');
     const ctx = hosted(deg);
-    expect(await prepare(ctx, hostedRequest(REC1100.spec_id))).toMatchObject({ ok: false, error: 'store_unavailable', retryable: true });
+    const refused = await prepare(ctx, hostedRequest(REC1100.spec_id));
+    expect(refused).toMatchObject({ ok: false, error_code: 'store_unavailable', retryable: true });
+    expect(refused).not.toHaveProperty('error');
 
     fault.restore();
     const up = await deg.check();
@@ -616,7 +623,8 @@ describe('degraded mark and late store_unavailable (review of #20)', () => {
     expect(deg.mode()).toBe('normal');
 
     const r = await srv.call('add_source', newSource());
-    expect(r).toMatchObject({ ok: false, effect: 'rejected', error: 'store_unavailable', retryable: true });
+    expect(r).toMatchObject({ ok: false, effect: 'rejected', error_code: 'store_unavailable', retryable: true });
+    expect(r).not.toHaveProperty('error');
     expect(r.validation.errors.join()).toMatch(/store_unavailable/);
 
     fault.restore(); // heads() opens the file again, which writes meta
@@ -634,7 +642,8 @@ describe('degraded mark and late store_unavailable (review of #20)', () => {
     expect(deg.mode()).toBe('normal');
 
     const s = await signAndSubmit(ctx, p as PreparedResult);
-    expect(s).toMatchObject({ ok: false, effect: 'rejected', error: 'store_unavailable', retryable: true });
+    expect(s).toMatchObject({ ok: false, effect: 'rejected', error_code: 'store_unavailable', retryable: true });
+    expect(s).not.toHaveProperty('error');
     expect(s.validation.errors.join()).toMatch(/store_unavailable/);
     expect(s).not.toHaveProperty('prepared'); // not handled as chain_moved: no fresh prepare
     expect({ head: await primary.head(), events: (await primary.readEvents()).length }).toEqual(sqliteBefore);

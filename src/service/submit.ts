@@ -1,6 +1,6 @@
 import { verify as edVerify } from 'node:crypto';
 import { headOf, nextEvent, signingText, verifyIdentity, type HistoryEvent } from '../core/index.js';
-import { commitStaged, serial, stagePlan, type Envelope } from '../server/apply.js';
+import { commitStaged, serial, stagePlan, storeUnavailable, type Envelope } from '../server/apply.js';
 import { loadView } from '../server/view.js';
 import { contributorKey, hostedReject, prepareNow, sweep, type HostedCtx, type HostedReject, type Pending } from './prepare.js';
 
@@ -50,7 +50,7 @@ async function submitNow(ctx: HostedCtx, req: SubmitRequest): Promise<SubmitResu
 
   // health once, before the view: a store answering from a fallback (#20) refuses at once, retryably; the prepare stays usable
   const h = await ctx.store.health();
-  if (h.degraded) return hostedReject('store_unavailable', [h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from a fallback`], { retryable: true });
+  if (h.degraded) return storeUnavailable([h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from a fallback`]);
 
   const view = await loadView(ctx);
   const reg = view.store.registry;
@@ -86,7 +86,7 @@ async function submitNow(ctx: HostedCtx, req: SubmitRequest): Promise<SubmitResu
   if (!res.ok) {
     // #20: the store's primary failed after the health gate passed; nothing was written, so the prepare stays usable and
     // the head is not compared (it would be the fallback's and read as a moved chain)
-    if (res.code === 'store_unavailable') return hostedReject('store_unavailable', res.errors, { retryable: true, extra: p.plan.extra, warnings: staged.warnings });
+    if (res.code === 'store_unavailable') return storeUnavailable(res.errors, p.plan.extra, staged.warnings);
     if (!sameHead(await ctx.store.head(), p.expected)) return chainMoved(ctx, p); // another process wrote first
     return hostedReject('rejected', res.errors, { extra: p.plan.extra, warnings: staged.warnings });
   }

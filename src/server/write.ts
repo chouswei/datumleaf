@@ -2,7 +2,7 @@ import {
   classifyHost, compareReading, conditionsHash, credentialOf, currentVersion, evaluateVerify, isMaintainer, isTrusted, loadRegistry, loadSignerFile, openItems, RESOLUTION_KINDS, stateView, validateCitation,
   type AgentAttestation, type ResolutionKind, type Citation, type Conditions, type PartFile, type Principal, type Quantity, type Signer, type Source, type SpecRecord, type Statistic, type UnitTable, type VersionInfo,
 } from '../core/index.js';
-import { applyPlan, reject, replayOf, serial, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
+import { applyPlan, reject, replayOf, serial, storeUnavailable, type Built, type Ctx, type Envelope, type Plan } from './apply.js';
 import { ToolError, type Json, type View, loadView } from './view.js';
 
 const STATS: Statistic[] = ['min', 'typ', 'max'];
@@ -66,7 +66,7 @@ export function write<A extends WriteCommon>(ctx: Ctx, tool: string, a: A, build
     if (!a.dry_run) {
       const h = await ctx.store.health();
       // #20: a store answering reads from its fallback refuses writes as store_unavailable; the caller may retry later
-      if (h.degraded) return reject([h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from its fallback`], { error: 'store_unavailable', retryable: true });
+      if (h.degraded) return storeUnavailable([h.reason ?? `store_unavailable: the ${ctx.store.kind} store is answering from its fallback`]);
       if (!h.writable) return reject([h.reason ?? `the ${ctx.store.kind} store is not writable`]);
     }
     const view = await loadView(ctx);
