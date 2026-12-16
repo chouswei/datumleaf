@@ -189,7 +189,11 @@ export async function applyPlan(ctx: Ctx, view: View, plan: Plan, o: { principal
 
   // 3. the store appends the events and puts the files, re-runs the core validation on what it stored, then makes it final
   const res = await commitStaged(ctx.store, view, staged, { tool: o.tool, summary: plan.summary, operator_id: o.principal.operator_id, run_id: o.principal.run_id });
-  if (!res.ok) return reject(res.errors, plan.extra, warnings);
+  if (!res.ok) {
+    // #20: the store's primary failed after the health gate passed; nothing was written and the caller may retry
+    if (res.code === 'store_unavailable') return reject(res.errors, { ...plan.extra, error: 'store_unavailable', retryable: true }, warnings);
+    return reject(res.errors, plan.extra, warnings);
+  }
   const env = { ok: true, effect: 'applied', validation: { errors: [], warnings }, audit_id: res.events[0]?.seq ?? null, ...outcome, ...(res.commit ? { commit: res.commit } : {}) } as Envelope;
   ctx.cache.set(`${o.principal.operator_id}|${o.idempotencyKey}`, env);
   return env;
