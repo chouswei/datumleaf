@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadData, type EventBody, type HistoryEvent } from '../src/core/index.js';
+import { eventHash, loadData, type EventBody, type HistoryEvent } from '../src/core/index.js';
 import type { StoreHead, StorePort, StoreWrite } from '../src/core/store-port.js';
 import { MemnetClient, MemnetStore, TcpGatewayTransport } from '../src/memnet/index.js';
 import { Journal, JournalError } from '../src/service/journal.js';
@@ -142,6 +142,13 @@ describe('write guard', () => {
     expect(r.rebuild).toEqual([P1]);
     expect(ev.seq).toBe(4);
     if (!r.ok) expect(r.errors.join('\n')).toMatch(new RegExp(`\\bseqs? ${ev.seq}\\b`)); // names the journaled seq
+    // the store refused the mutate, so the seq is in the journal but not in the store, and was not applied
+    const errs = r.ok ? '' : r.errors.join('\n');
+    expect(errs).toContain(`journaled seq ${ev.seq} is in the journal but not in the store`);
+    expect(errs).not.toMatch(/was applied/);
+    const h = await g.health();
+    expect(h.reason ?? '').toContain(`journaled seq ${ev.seq} did not reach the store`);
+    expect(h.reason ?? '').not.toMatch(/was applied/);
 
     expect(journal.events()).toEqual([ev]);
     expect(g.needsRebuild()).toEqual([P1]);
@@ -155,6 +162,50 @@ describe('write guard', () => {
     expect(journal.events()).toEqual([ev]);
     expect(mutates()).toBe(before);
     expect(g.needsRebuild()).toEqual([P1]);
+  });
+
+  /** An event like `e` but with `over` applied; the hash is recomputed unless `over` sets it. */
+  const altered = (e: HistoryEvent, over: Partial<HistoryEvent>): HistoryEvent => {
+    const x = { ...e, ...over };
+    return 'hash' in over ? x : { ...x, hash: eventHash(x) };
+  };
+
+  it.each([
+    ['seq', (e: HistoryEvent) => altered(e, { seq: e.seq + 1 }), /event #5: expected seq 4/],
+    ['prev_hash', (e: HistoryEvent) => altered(e, { prev_hash: 'c'.repeat(64) }), /event #4: prev_hash does not continue the log/],
+    ['hash', (e: HistoryEvent) => altered(e, { hash: 'd'.repeat(64) }), /event #4: hash does not match its content/],
+  ])('refuses an event whose %s does not continue the journal head, with nothing journaled and nothing sent', async (_which, breakIt, want) => {
+    const appendSpy = vi.spyOn(journal, 'append');
+    const before = mutates();
+    const ev = breakIt(eventAfter(base, P1));
+    const r = await g.append(write([ev], headOfEvent(base)));
+    expect(r.ok).toBe(false);
+    expect(r.retryable).toBeUndefined(); // a broken chain is not fixed by reading again
+    expect(r.ok ? '' : r.errors.join('\n')).toMatch(want);
+    expect(appendSpy).not.toHaveBeenCalled();
+    expect(journal.events()).toEqual([]);
+    expect(mutates()).toBe(before);
+    expect(await g.head()).toEqual(headOfEvent(base));
+    expect(g.needsRebuild()).toEqual([]);
+    vi.restoreAllMocks();
+  });
+
+  it('refuses a write whose verify returns errors, with nothing journaled and nothing sent', async () => {
+    const appendSpy = vi.spyOn(journal, 'append');
+    const before = mutates();
+    const ev = eventAfter(base, P1);
+    const seen: HistoryEvent[][] = [];
+    const w: StoreWrite = { ...write([ev], headOfEvent(base)), verify: (stored) => { seen.push(stored.events); return ['the write breaks a rule (test seam)']; } };
+    const r = await g.append(w);
+    expect(r).toEqual({ ok: false, errors: ['the write breaks a rule (test seam)'] });
+    expect(seen).toHaveLength(1);
+    expect(seen[0].at(-1)).toEqual(ev); // verify saw the store as it would be after the write
+    expect(appendSpy).not.toHaveBeenCalled();
+    expect(journal.events()).toEqual([]);
+    expect(mutates()).toBe(before);
+    expect(await g.head()).toEqual(headOfEvent(base));
+    expect(g.needsRebuild()).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it('runs writes to two parts one after the other on the global commit lane; both succeed with distinct seqs', async () => {
