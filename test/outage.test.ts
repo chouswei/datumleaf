@@ -509,3 +509,140 @@ describe('SQLite unavailable, then back (writes to the database refused, then al
     expect(await srv.call('add_source', newSource())).toMatchObject({ ok: true, effect: 'applied' });
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Review h_00ShqT14VY2E (#20): the degraded mark comes from the source that answered, and a write that passed the
+// health gate and then meets a failing SQLite reports store_unavailable (retryable) on both the local and hosted sides.
+
+/** A latch: `entered` resolves when the held call starts; `release()` lets it go on. */
+function latch() {
+  let enter!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>((r) => { enter = r; });
+  const released = new Promise<void>((r) => { release = r; });
+  return { entered, released, enter, release };
+}
+
+/** A GitStore fallback whose next snapshot() can be held on a latch. */
+class HeldFallback implements StorePort {
+  readonly kind = 'git';
+  hold: ReturnType<typeof latch> | undefined;
+  constructor(private readonly inner: StorePort) {}
+  readCatalog() { return this.inner.readCatalog(); }
+  readPart(id: string) { return this.inner.readPart(id); }
+  readEvents(id?: string) { return this.inner.readEvents(id); }
+  head(id?: string) { return this.inner.head(id); }
+  health() { return this.inner.health(); }
+  append(w: Parameters<StorePort['append']>[0]) { return this.inner.append(w); }
+  async snapshot() {
+    const h = this.hold;
+    this.hold = undefined;
+    if (h) {
+      h.enter();
+      await h.released;
+    }
+    return this.inner.snapshot();
+  }
+}
+
+describe('degraded mark and late store_unavailable (review of #20)', () => {
+  let primary: SqliteStore;
+  let fallback: HeldFallback;
+  let deg: DegradedStore;
+  let srv: Awaited<ReturnType<typeof serve>>;
+  let specId: string;
+
+  beforeEach(async () => {
+    primary = await openPrimary();
+    fallback = new HeldFallback(new GitStore(dir));
+    deg = new DegradedStore(primary, fallback);
+    srv = await serve(deg);
+    // one write while SQLite works, so SQLite (FIXTURE_HEAD + 1) is ahead of the fallback (FIXTURE_HEAD)
+    const w = await srv.call('edit_spec', newRec());
+    expect(w, JSON.stringify(w.validation)).toMatchObject({ ok: true, effect: 'applied' });
+    specId = w.spec_id;
+    expect((await primary.head()).last_seq).toBe(FIXTURE_HEAD + 1);
+  });
+
+  it('a read answered from the fallback keeps degraded and as_of when check() goes back to normal before it returns', async () => {
+    const fallbackView = await serve(new GitStore(dir));
+    const fault = refuseMetaWrites();
+    expect(await deg.check()).toMatchObject({ mode: 'degraded' });
+
+    const held = latch();
+    fallback.hold = held;
+    const pending = srv.call('get_history', { spec_id: REC0.spec_id });
+    await held.entered; // the view is being built from the fallback
+    fault.restore();
+    expect(await deg.check()).toMatchObject({ mode: 'normal' }); // SQLite back while the read is in flight
+    held.release();
+
+    const got = await pending;
+    expect(got).toEqual({ ...(await fallbackView.call('get_history', { spec_id: REC0.spec_id })), degraded: true, as_of: FIXTURE_HEAD });
+  });
+
+  it('a read answered from SQLite is never marked, even when check() goes degraded before it returns', async () => {
+    const own = primary.snapshot.bind(primary);
+    const held = latch();
+    let first = true;
+    const spy = vi.spyOn(primary, 'snapshot').mockImplementation(async () => {
+      if (!first) return own();
+      first = false;
+      const data = await own(); // read from SQLite, then held
+      held.enter();
+      await held.released;
+      return data;
+    });
+    try {
+      const pending = srv.call('get_history', { spec_id: specId });
+      await held.entered;
+      refuseMetaWrites();
+      expect(await deg.check()).toMatchObject({ mode: 'degraded' }); // SQLite fails while the read is in flight
+      held.release();
+
+      const got = await pending;
+      expect(got).not.toHaveProperty('degraded');
+      expect(got).not.toHaveProperty('as_of');
+      expect(got.events).toHaveLength(1); // SQLite's answer: the fallback has no event for this record
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a local write that passes the gate and meets a failing SQLite at append returns store_unavailable, retryable', async () => {
+    const sqliteBefore = { head: await primary.head(), events: (await primary.readEvents()).length };
+    const gitBefore = { head: await new GitStore(dir).head(), commits: commitCount(dir), lines: auditLines(dir) };
+    const fault = refuseMetaWrites(); // no check(): the health gate still says normal and writable
+    expect(deg.mode()).toBe('normal');
+
+    const r = await srv.call('add_source', newSource());
+    expect(r).toMatchObject({ ok: false, effect: 'rejected', error: 'store_unavailable', retryable: true });
+    expect(r.validation.errors.join()).toMatch(/store_unavailable/);
+
+    fault.restore(); // heads() opens the file again, which writes meta
+    const after = await heads();
+    expect({ head: after.sqlite, events: after.sqliteEvents }).toEqual(sqliteBefore);
+    expect({ head: after.git, commits: after.commits, lines: after.auditLines }).toEqual(gitBefore);
+  });
+
+  it('a hosted submit that passes the gate and meets a failing SQLite returns store_unavailable, keeps the prepare, and applies once SQLite is back', async () => {
+    const ctx = hosted(deg);
+    const p = await prepare(ctx, hostedRequest(REC1100.spec_id));
+    expect(p, JSON.stringify(p.validation)).toMatchObject({ ok: true, effect: 'prepared' });
+    const sqliteBefore = { head: await primary.head(), events: (await primary.readEvents()).length };
+    const fault = refuseMetaWrites(); // no check(): the health gate still says normal and writable
+    expect(deg.mode()).toBe('normal');
+
+    const s = await signAndSubmit(ctx, p as PreparedResult);
+    expect(s).toMatchObject({ ok: false, effect: 'rejected', error: 'store_unavailable', retryable: true });
+    expect(s.validation.errors.join()).toMatch(/store_unavailable/);
+    expect(s).not.toHaveProperty('prepared'); // not handled as chain_moved: no fresh prepare
+    expect({ head: await primary.head(), events: (await primary.readEvents()).length }).toEqual(sqliteBefore);
+
+    fault.restore();
+    expect(await deg.check()).toMatchObject({ mode: 'normal' });
+    const again = await signAndSubmit(ctx, p as PreparedResult); // the same prepare_id, signed again
+    expect(again, JSON.stringify(again.validation)).toMatchObject({ ok: true, effect: 'applied' });
+    expect((await primary.head()).last_seq).toBe(sqliteBefore.head.last_seq + 1);
+  });
+});
