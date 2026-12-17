@@ -57,7 +57,7 @@ async function serveHandler(o: { health?: () => Promise<Json>; store?: GitStore 
   await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
   cleanup.push(() => new Promise<void>((resolve) => { srv.closeAllConnections(); srv.close(() => resolve()); }));
   const { port } = srv.address() as AddressInfo;
-  return { base: `http://127.0.0.1:${port}` };
+  return { base: `http://127.0.0.1:${port}`, hosted };
 }
 
 /** An SDK client over streamable HTTP, with no credentials of any kind. */
@@ -180,6 +180,30 @@ describe('hosted MCP over HTTP: createHostedHandler', () => {
     const h = await call('get_history', { spec_id: REC0.spec_id });
     expect(h.events.map((e: any) => e.type)).toContain('dispute');
     expect(await call('submit_write', s)).toMatchObject({ ok: false, error: 'prepare_reused' });
+  });
+
+  it('refuses prepare_write args that the named tool\'s schema refuses with invalid_request, preparing nothing', async () => {
+    const { base, hosted } = await serveHandler();
+    const { call } = await connect(base);
+    const refused: [string, Record<string, unknown>][] = [
+      ['a reason outside the dispute enum', { ...disputeRec0, reason: 'not_a_dispute_reason' }],
+      ['the required target missing', { reason: 'vandalism' }],
+      ['a target of the wrong type', { target: 'not an object', reason: 'vandalism' }],
+    ];
+    for (const [what, toolArgs] of refused) {
+      const r = await call('prepare_write', { ...prepareArgs('dispute', toolArgs), idempotency_key: `bad-args-${what.replace(/\W+/g, '-')}` });
+      expect(r, `${what}: ${JSON.stringify(r)}`).toMatchObject({ ok: false, error: 'invalid_request', retryable: false });
+      expect(r, what).not.toHaveProperty('prepare_id');
+      expect(r, what).not.toHaveProperty('signing_text');
+      expect(r.effect, what).toBe('rejected');
+      expect(r.validation.errors.join(' '), what).toMatch(/\bargs\./); // the issue names the refused argument under args
+    }
+    expect(hosted.pending.size).toBe(0);
+    expect((await new GitStore(dir).head()).last_seq).toBe(FIXTURE_HEAD);
+    // the same call with valid args is prepared: the refusals above came from the args alone
+    const ok = await call('prepare_write', prepareArgs('dispute', disputeRec0));
+    expect(ok, JSON.stringify(ok)).toMatchObject({ ok: true, effect: 'prepared' });
+    expect(hosted.pending.size).toBe(1);
   });
 
   it('answers an unexpected tool failure with a generic internal error, the detail on stderr only', async () => {
@@ -359,6 +383,32 @@ describe('hosted MCP over HTTP: startHosted', () => {
 
     fault.restore();
     await vi.waitFor(async () => expect((await healthz(h.url)).body.mode).toBe('normal'), { timeout: 3000, interval: 25 });
+  });
+
+  it('/healthz takes sqlite from the periodic check: a check that sees SQLite fail is recorded', async () => {
+    const h = await start();
+    // The store's own health keeps answering normal here (the primary's health, as if the mode had not moved), so the
+    // public sqlite field can only come from the result the timer's check recorded, degraded results included.
+    let store: DegradedStore | undefined;
+    const healthSpy = vi.spyOn(DegradedStore.prototype, 'health').mockImplementation(async function (this: DegradedStore) {
+      store = this;
+      return this.primary.health();
+    });
+    cleanup.push(() => healthSpy.mockRestore());
+    expect((await healthz(h.url)).body).toMatchObject({ ok: true, mode: 'normal', sqlite: { ok: true }, memnet: null });
+    expect(store).toBeDefined();
+
+    const fault = refuseMetaWrites();
+    // the timer's check sees the outage (it moves the store to degraded) ...
+    await vi.waitFor(() => expect(store!.mode()).toBe('degraded'), { timeout: 3000, interval: 25 });
+    // ... and /healthz reports what that check found, with the fixed public reason
+    await vi.waitFor(async () => expect((await healthz(h.url)).body.sqlite).toEqual({ ok: false, error: 'sqlite_unavailable' }), { timeout: 3000, interval: 25 });
+    const down = (await healthz(h.url)).body;
+    expect(down).toMatchObject({ ok: true, sqlite: { ok: false, error: 'sqlite_unavailable' }, memnet: null });
+    expect(JSON.stringify(down)).not.toContain('fake outage');
+
+    fault.restore();
+    await vi.waitFor(async () => expect((await healthz(h.url)).body.sqlite).toEqual({ ok: true }), { timeout: 3000, interval: 25 });
   });
 
   it('refuses a write over HTTP while SQLite is failing with store_unavailable, retryable', async () => {
