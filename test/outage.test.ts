@@ -655,3 +655,44 @@ describe('degraded mark and late store_unavailable (review of #20)', () => {
     expect((await primary.head()).last_seq).toBe(sqliteBefore.head.last_seq + 1);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+describe('MemNet catchUp runs only on the down-to-up change (#80)', () => {
+  it('runs catchUp once when MemNet comes back, and not on checks that see MemNet already up', async () => {
+    const primary = await openPrimary();
+    let memnetUp = true;
+    const catchUp = vi.fn(async () => ({ reloaded: [], failed: [], mirrored_seq: (await primary.head()).last_seq }));
+    const mirror = { catchUp } as unknown as Mirror;
+    const deg = new DegradedStore(primary, new GitStore(dir), { mirror, memnet: async () => ({ up: memnetUp }) });
+
+    // up at the first check: nothing came back, so no catchUp
+    const first = await deg.check();
+    expect(first).toMatchObject({ mode: 'normal', memnet: { up: true } });
+    expect(first.caught_up).toBeUndefined();
+    expect(catchUp).toHaveBeenCalledTimes(0);
+
+    // still up: no catchUp
+    const steady = await deg.check();
+    expect(steady.caught_up).toBeUndefined();
+    expect(catchUp).toHaveBeenCalledTimes(0);
+
+    // down: no catchUp
+    memnetUp = false;
+    expect(await deg.check()).toMatchObject({ memnet: { up: false } });
+    expect(catchUp).toHaveBeenCalledTimes(0);
+
+    // down to up: catchUp runs once
+    memnetUp = true;
+    const back = await deg.check();
+    expect(back).toMatchObject({ mode: 'normal', memnet: { up: true } });
+    expect(back.caught_up).toBeDefined();
+    expect(catchUp).toHaveBeenCalledTimes(1);
+
+    // a second check with MemNet still up does not run catchUp again
+    const again = await deg.check();
+    expect(again).toMatchObject({ mode: 'normal', memnet: { up: true } });
+    expect(again.caught_up).toBeUndefined();
+    expect(catchUp).toHaveBeenCalledTimes(1);
+  });
+});
