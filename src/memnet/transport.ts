@@ -8,6 +8,9 @@ import http from 'node:http';
  * the status): `{"exit_code", "stdout", "stderr"}`. The HTTP status is a hint: a MemNet engine error stays 200 with its
  * own `exit_code`; the desk's own refusals are 400, 401, 403, 404, 409, 413 and 502, with `exit_code` 2 and a
  * `gateway_...` code line on stderr. Contract: the product gateway contract in MemNet's docs (the front desk).
+ * `statusError` below sorts them: 400, 401, 403, 409 and 413 are `refused`; 502 (the service behind the desk is down) is
+ * `unreachable`; 404 (`gateway_bad_request`, a method or path that is not `POST <path>`) means `gateway.path` is wrong
+ * in our config, not that the desk refused the command, so it is `protocol`, like any other unexpected status.
  *
  * The wire shape is kept to `encodeRequest` and `decodeReply` so a change is one place.
  *
