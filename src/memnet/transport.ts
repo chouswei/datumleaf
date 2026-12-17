@@ -12,6 +12,8 @@ import http from 'node:http';
  * `unreachable`; 404 (`gateway_bad_request`, a method or path that is not `POST <path>`) means `gateway.path` is wrong
  * in our config, not that the desk refused the command, so it is `protocol`, like any other unexpected status.
  *
+ * A connection reset before the desk answers is sent once more on a new connection (#93); see `call`.
+ *
  * The wire shape is kept to `encodeRequest` and `decodeReply` so a change is one place.
  *
  * The credential comes from an environment variable and is never logged: no error, message or `toString` here
@@ -35,6 +37,11 @@ export class GatewayError extends Error {
   constructor(readonly code: 'unreachable' | 'refused' | 'timeout' | 'protocol' | 'closed', message: string) {
     super(message);
   }
+}
+
+/** Internal: the connection was reset before the desk started to answer, so the request may be sent once more. */
+class ResetBeforeReply {
+  constructor(readonly error: GatewayError) {}
 }
 
 export const DEFAULT_GATEWAY_PATH = '/gateway';
@@ -130,11 +137,36 @@ export class HttpGatewayTransport implements MemnetTransport {
     return text.split(this.#credential).join('[credential]');
   }
 
-  call(args: string[], stdin?: string): Promise<GatewayReply> {
-    if (this.closed) return Promise.reject(new GatewayError('closed', 'the MemNet transport is closed'));
+  /**
+   * Run one command. If the connection is reset before the desk has started to answer (`ECONNRESET` or `EPIPE` on the
+   * request), the same request is sent once more, on a new connection, and its answer is returned (#93). The desk may
+   * have run the first one, so a command can run twice; MemNet is a hot cache and SQLite is the authority. A timeout,
+   * a refused connection, or a connection that fails after the desk started to answer is not sent again. A second reset
+   * is `unreachable`, and its message says the command was sent twice.
+   */
+  async call(args: string[], stdin?: string): Promise<GatewayReply> {
+    if (this.closed) throw new GatewayError('closed', 'the MemNet transport is closed');
     const payload = Buffer.from(encodeRequest(args, stdin), 'utf8');
+    try {
+      return await this.send(args, payload, this.agent);
+    } catch (e) {
+      if (!(e instanceof ResetBeforeReply) || this.closed) throw e instanceof ResetBeforeReply ? e.error : e;
+    }
+    try {
+      // `false`: a connection of its own, never another pooled socket the desk may also have reset
+      return await this.send(args, payload, false);
+    } catch (e) {
+      if (!(e instanceof ResetBeforeReply)) throw e;
+      if (this.closed) throw e.error;
+      throw new GatewayError('unreachable', `${e.error.message} (the connection was reset twice before the desk answered; the command was sent twice and the desk may have run it)`);
+    }
+  }
+
+  /** One HTTP request. A reset before any answer rejects with `ResetBeforeReply`, so `call` can send it again. */
+  private send(args: string[], payload: Buffer, agent: http.Agent | false): Promise<GatewayReply> {
     return new Promise<GatewayReply>((resolve, reject) => {
       let done = false;
+      let answered = false;
       const finish = (f: () => void) => {
         if (done) return;
         done = true;
@@ -148,7 +180,7 @@ export class HttpGatewayTransport implements MemnetTransport {
           port: this.port,
           path: this.path,
           method: 'POST',
-          agent: this.agent,
+          agent,
           headers: {
             'Content-Type': 'application/json',
             'Content-Length': payload.length,
@@ -156,6 +188,7 @@ export class HttpGatewayTransport implements MemnetTransport {
           },
         },
         (res) => {
+          answered = true;
           const chunks: Buffer[] = [];
           res.on('data', (c: Buffer) => chunks.push(c));
           res.on('error', (e) => finish(() => reject(new GatewayError('unreachable', `the MemNet gateway connection failed: ${this.redact(e.message)}`))));
@@ -175,10 +208,10 @@ export class HttpGatewayTransport implements MemnetTransport {
         req.destroy();
       }, this.timeoutMs);
       this.inflight.add(req);
-      req.on('error', (e) => finish(() => {
-        reject(this.closed
-          ? new GatewayError('closed', 'the MemNet transport is closed')
-          : new GatewayError('unreachable', `cannot reach the MemNet gateway at ${this.host}:${this.port}: ${this.redact(e.message)}`));
+      req.on('error', (e: NodeJS.ErrnoException) => finish(() => {
+        if (this.closed) return reject(new GatewayError('closed', 'the MemNet transport is closed'));
+        const err = new GatewayError('unreachable', `cannot reach the MemNet gateway at ${this.host}:${this.port}: ${this.redact(e.message)}`);
+        reject(!answered && (e.code === 'ECONNRESET' || e.code === 'EPIPE') ? new ResetBeforeReply(err) : err);
       }));
       req.end(payload);
     });
