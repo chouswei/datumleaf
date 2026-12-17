@@ -30,7 +30,7 @@ try {
     console.error('Tests must clean up their temp files (see test/setup/temp-root.global.ts).');
     code = 1;
   } else {
-    console.log(`\ncheck-test-temp: temp dir clean after the test run.`);
+    console.log(`\ncheck-test-temp: temp dir clean after the test run (tests exited with code ${testCode}).`);
     code = testCode;
   }
 } finally {
