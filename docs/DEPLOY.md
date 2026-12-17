@@ -5,7 +5,7 @@ Status: **runbook text only. Nothing here has been run, and nothing is deployed.
 - **Every deploy, DNS, secret and Tailscale step in this file is done by Devicor, on the owner's yes.** Each step is written as what Devicor would run. No one else runs them, and agents never do.
 - **No secret values appear here.** Variables are named, never given. Hosts and paths are placeholders such as `<domain>`; the `/srv/...` paths are suggestions.
 - **Datumleaf runs no MemNet of its own.** It uses the **one MemNet front desk on the droplet** (the product gateway, `memnet-mcp --transport gateway`, shared by InkMirage products), and the MemNet services on the Pi(s) work behind that desk as a cluster. Datumleaf's client speaks HTTP to the desk only: it never connects to a Pi.
-- It describes the service as built in **#19** (rebuild), **#20** (outage) and **#21** (hosted HTTP), which are **open PRs, not on main yet**. Check every name below against the merged code before use.
+- It describes the service as built in **#19** (rebuild, PR #75), **#20** (outage, PR #76) and **#21** (hosted HTTP, PR #77). All three PRs are **merged into main**. Check every name below against the code on main before use.
 - The nightly snapshot (**#22**) is still open: steps that depend on it are marked **PENDING #22**.
 
 Storage model (`docs/design/storage-hybrid-sqlite-memnet.md`): **SQLite on the droplet is the authority**. Its `events` table is the journal: the signed, chained audit log, written in the same transaction as the records. **MemNet (behind the shared front desk) is a hot cache**, never on the write path: losing it costs warmth, not data, and it is refilled from SQLite. **Git (`snapshot` branch) is the published copy** and the last-resort rebuild source.
