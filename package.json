@@ -25,6 +25,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:tempcheck": "node scripts/check-test-temp.mjs",
     "validate": "tsx src/cli/validate.ts",
     "keygen": "tsx src/cli/keygen.ts",
     "history:append": "tsx src/cli/append.ts",
